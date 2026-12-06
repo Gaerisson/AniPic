@@ -29,3 +29,29 @@ test("a 2xx HTML page (captive portal, proxy) is an error, not an empty success"
   assert.equal(r.ok, false);
   assert.match(r.error, /Réponse serveur invalide/);
 });
+
+test("an upload can be cancelled and reports it in French", async () => {
+  const { uploadWithProgress } = await import("../src/api.js");
+  let aborted = false;
+  globalThis.XMLHttpRequest = class {
+    upload = {};
+    open() {}
+    setRequestHeader() {}
+    send() {}
+    abort() {
+      aborted = true;
+      this.onabort?.();
+    }
+  };
+  try {
+    const controller = new AbortController();
+    const pending = uploadWithProgress("/x", null, () => {}, {
+      signal: controller.signal,
+    });
+    controller.abort();
+    await assert.rejects(pending, (e) => e.name === "AbortError" && /annulé/.test(e.message));
+    assert.equal(aborted, true);
+  } finally {
+    delete globalThis.XMLHttpRequest;
+  }
+});

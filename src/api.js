@@ -23,9 +23,19 @@ export function readResponse(status, text) {
         : `Erreur serveur (HTTP ${status}).`);
   return { ok: false, status, error, code: data?.code, data: data ?? {} };
 }
-export function uploadWithProgress(url, body, onProgress = () => {}) {
+export function uploadWithProgress(
+  url,
+  body,
+  onProgress = () => {},
+  { signal } = {},
+) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    const cancelled = () =>
+      Object.assign(new Error("Envoi annulé."), { name: "AbortError" });
+    if (signal?.aborted) return reject(cancelled());
+    xhr.onabort = () => reject(cancelled());
+    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
     xhr.open("POST", "/api" + url);
     xhr.withCredentials = true;
     xhr.timeout = 600000;

@@ -125,7 +125,14 @@ export function siteAccessHook(db, c) {
         .get(sid);
       if (binding && !matchesNetwork(req.ip, binding.network)) req.user = null;
     }
-    if (!req.user && !req.cookies.anipic_manual && !googleEntry) {
+    // Monitoring probes never keep cookies: a session per probe would only
+    // fill the sessions table.
+    if (
+      !req.user &&
+      !req.cookies.anipic_manual &&
+      !googleEntry &&
+      entryPath !== "/api/health"
+    ) {
       const network = (cfg.refugeNetworks || []).find((n) =>
         matchesNetwork(req.ip, n),
       );
@@ -138,6 +145,7 @@ export function siteAccessHook(db, c) {
               .get(cfg.refugeAgentId)
           : null;
       if (user && accountAllowsIP(db, user.id, req.ip)) {
+        db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now());
         const session = createSession(db, user.id, 43200);
         db.prepare("INSERT INTO ip_sessions VALUES (?,?)").run(
           hashToken(session.token),

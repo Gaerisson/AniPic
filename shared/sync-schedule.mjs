@@ -103,12 +103,19 @@ export function syncDue(cfg, last, date = new Date()) {
       (!Number.isFinite(previous) ||
         +date - previous >= cfg.syncIntervalHours * 3600_000)
     );
-  return (
-    (!Number.isFinite(previous) ||
-      Math.floor(+date / 60000) > Math.floor(previous / 60000)) &&
-    cronMatches(cfg.syncCron, cfg.syncTimeZone, date)
+  // A slow scheduler tick can step over the programmed minute: look back a
+  // short window for a matching minute not yet covered by the last sync.
+  const minute = Math.floor(+date / 60000);
+  const from = Math.max(
+    minute - CRON_CATCH_UP_MINUTES,
+    Number.isFinite(previous) ? Math.floor(previous / 60000) + 1 : -Infinity,
   );
+  for (let m = minute; m >= from; m--)
+    if (cronMatches(cfg.syncCron, cfg.syncTimeZone, new Date(m * 60000)))
+      return true;
+  return false;
 }
+const CRON_CATCH_UP_MINUTES = 15;
 export function scheduledSyncDue(cfg, jobs = [], date = new Date()) {
   if (
     cfg.sourceMode === "disabled" ||

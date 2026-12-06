@@ -408,7 +408,7 @@ export async function registerExtras(app, { db, c, authorized, job }) {
       const rss = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${xml(settings(db).refugeName)} · Anipic</title><link>${xml(c.origin)}</link><description>Ajouts, départs et restaurations enregistrés. Une absence de source ne prouve pas une adoption.</description><language>fr-fr</language>${rows.map((e) => `<item><title>${xml(label[e.kind] || e.kind)} : ${xml(e.name)}</title><link>${xml(c.origin + "/#animal/" + e.animal_id)}</link><guid isPermaLink="false">${xml(e.id)}</guid><pubDate>${new Date(e.created_at).toUTCString()}</pubDate><description>${xml(e.name + " · " + e.status)}</description></item>`).join("")}</channel></rss>`;
       return reply
         .type("application/rss+xml; charset=utf-8")
-        .header("Cache-Control", "public, max-age=120")
+        .header("Cache-Control", "private, max-age=120")
         .send(rss);
     },
   );

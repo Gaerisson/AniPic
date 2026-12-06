@@ -19,6 +19,7 @@ export async function createBackup(db, c) {
   assertStorage(c);
   const backupId = id();
   const date = now();
+  await removeStaleStages(c.backupDir);
   const stage = await fs.mkdtemp(path.join(c.backupDir, ".stage-"));
   const filename = `anipic-${date.replace(/[:.]/g, "-")}-${backupId.slice(0, 8)}.tar.gz`;
   const destination = path.join(c.backupDir, filename);
@@ -39,6 +40,9 @@ export async function createBackup(db, c) {
       },
     ];
     await fs.mkdir(path.join(stage, "media"));
+    // An original already gone from disk cannot be saved; skipping it keeps
+    // every other photo protected instead of failing each backup forever.
+    const missing = [];
     for (const blob of blobs) {
       const source = path.join(c.mediaDir, blob.hash);
       const out = path.join(stage, "media", blob.hash);
@@ -46,7 +50,13 @@ export async function createBackup(db, c) {
       try {
         await fs.link(source, out);
       } catch {
-        await fs.copyFile(source, out);
+        try {
+          await fs.copyFile(source, out);
+        } catch (e) {
+          if (e.code !== "ENOENT") throw e;
+          missing.push(blob.hash);
+          continue;
+        }
       }
       if ((await fileHash(out)) !== blob.hash)
         throw new Error(`Original endommagé : ${blob.hash}`);
@@ -58,7 +68,11 @@ export async function createBackup(db, c) {
     }
     await fs.writeFile(
       path.join(stage, "manifest.json"),
-      JSON.stringify({ schemaVersion: 1, createdAt: date, files }, null, 2),
+      JSON.stringify(
+        { schemaVersion: 1, createdAt: date, files, missing },
+        null,
+        2,
+      ),
     );
     await tar.c(
       {
@@ -80,10 +94,22 @@ export async function createBackup(db, c) {
       checksum,
       date,
     );
-    return { id: backupId, filename, size, checksum };
+    return { id: backupId, filename, size, checksum, missing };
   } finally {
     await fs.rm(stage, { recursive: true, force: true });
     await fs.unlink(destination + ".part").catch(() => {});
+  }
+}
+// Staging folders survive a crash or container stop mid-backup.
+const STALE_STAGE_MS = 6 * 3600_000;
+async function removeStaleStages(dir) {
+  const names = await fs.readdir(dir).catch(() => []);
+  for (const name of names) {
+    if (!name.startsWith(".stage-")) continue;
+    const p = path.join(dir, name);
+    const info = await fs.stat(p).catch(() => null);
+    if (info?.isDirectory() && Date.now() - info.mtimeMs > STALE_STAGE_MS)
+      await fs.rm(p, { recursive: true, force: true });
   }
 }
 export async function removeBackup(db, c, key) {

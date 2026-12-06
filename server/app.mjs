@@ -1253,10 +1253,11 @@ export async function createApp(overrides = {}) {
         statusCode: 409,
       });
     const jobId = id();
-    running.add(kind);
+    // Insert first: a failed INSERT must not leave the kind locked forever.
     db.prepare(
       "INSERT INTO jobs(id,kind,state,created_at) VALUES (?,?,?,?)",
     ).run(jobId, kind, "running", now());
+    running.add(kind);
     setImmediate(async () => {
       try {
         const result = await fn();

@@ -63,6 +63,7 @@ import { AnimalCommunication } from "./communication.jsx";
 import { AnimalHistory } from "./animal-history.jsx";
 import { UploadPreviews } from "./upload-feedback.jsx";
 import { uploadWithProgress } from "./api.js";
+import { uploadBatches } from "./upload-batches.js";
 
 export function Login({ onClose, session, onLogin, notify }) {
   const [busy, setBusy] = useState(false);
@@ -1136,8 +1137,28 @@ export function UploadForm({ animalId, close, notify, reload, open }) {
     [files, setFiles] = useState([]),
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState(0),
-    [query, setQuery] = useState("");
-  const ref = useRef();
+    [query, setQuery] = useState(""),
+    [chosen, setChosen] = useState(null);
+  const ref = useRef(),
+    upload = useRef(null);
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
+  const guardedClose = () => {
+    if (busy) {
+      if (
+        !window.confirm(
+          "Un envoi est en cours. L’annuler ? Les photos déjà reçues restent dans l’album.",
+        )
+      )
+        return;
+      upload.current?.abort();
+    }
+    close();
+  };
   useEffect(() => {
     let cancelled = false;
     const timeout = setTimeout(
@@ -1167,15 +1188,28 @@ export function UploadForm({ animalId, close, notify, reload, open }) {
     if (!target || !files.length) return;
     setBusy(true);
     setProgress(0);
-    const data = new FormData();
-    for (const f of files) data.append("photos", f);
+    const controller = new AbortController();
+    upload.current = controller;
+    const total = files.reduce((sum, f) => sum + f.size, 0) || 1;
+    const items = [];
+    let sent = 0;
     try {
-      const result = await uploadWithProgress(
-        `/animals/${target}/photos`,
-        data,
-        setProgress,
-      );
+      // Several requests keep each one under the reverse proxy limit.
+      for (const batch of uploadBatches(files)) {
+        const data = new FormData();
+        for (const f of batch) data.append("photos", f);
+        const size = batch.reduce((sum, f) => sum + f.size, 0);
+        const result = await uploadWithProgress(
+          `/animals/${target}/photos`,
+          data,
+          (p) => setProgress(Math.round(((sent + (size * p) / 100) / total) * 100)),
+          { signal: controller.signal },
+        );
+        items.push(...result.items);
+        sent += size;
+      }
       setProgress(100);
+      const result = { items };
       const duplicates = result.items.filter((i) => i.duplicate).length;
       const cleanup = sourceCleanupFeedback(result.items);
       notify(
@@ -1186,14 +1220,19 @@ export function UploadForm({ animalId, close, notify, reload, open }) {
       reload();
       open({ type: "animal", id: target });
     } catch (e) {
-      notify(e.message, "error");
+      const kept = items.filter((i) => !i.duplicate).length;
+      notify(
+        e.message + (kept ? ` ${kept} photo(s) déjà ajoutée(s) à l’album.` : ""),
+        e.name === "AbortError" ? "success" : "error",
+      );
       reload();
     } finally {
+      upload.current = null;
       setBusy(false);
     }
   };
   return (
-    <Modal title="De nouveaux moments à partager." onClose={close}>
+    <Modal title="De nouveaux moments à partager." onClose={guardedClose}>
       <form className="form-stack" onSubmit={submit}>
         <label>
           Retrouver un compagnon
@@ -1207,7 +1246,10 @@ export function UploadForm({ animalId, close, notify, reload, open }) {
           À quel compagnon appartiennent ces photos ?
           <select
             value={target}
-            onChange={(e) => setTarget(e.target.value)}
+            onChange={(e) => {
+              setTarget(e.target.value);
+              setChosen(animals.find((a) => a.id === e.target.value) || null);
+            }}
             required
           >
             <option value="">Choisir son album</option>
@@ -1216,6 +1258,15 @@ export function UploadForm({ animalId, close, notify, reload, open }) {
                 {a.name} · {speciesName[a.species]} · {a.id.slice(0, 8)}
               </option>
             ))}
+            {chosen &&
+              chosen.id === target &&
+              chosen.id !== animalId &&
+              !animals.some((a) => a.id === chosen.id) && (
+                <option value={chosen.id}>
+                  {chosen.name} · {speciesName[chosen.species]} ·{" "}
+                  {chosen.id.slice(0, 8)}
+                </option>
+              )}
             {animalId && !animals.some((a) => a.id === animalId) && (
               <option value={animalId}>
                 Album ouvert · {animalId.slice(0, 8)}

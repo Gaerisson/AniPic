@@ -25,17 +25,22 @@ Non testé : upload réel en prod, comportement du proxy au-delà de 30 Mo, stud
 - Si la stack Portainer définit `MAX_UPLOAD_MB=25` explicitement, la passer à 60 ou la retirer. Proxy : vérifier ≥ 60 Mo par requête (30 photos par lot envoyées en une requête depuis une fiche !).
 - Synchro SPA : à la prochaine synchro, l'inventaire passe à ~72 et ~58 fiches apparaissent « non retrouvées ». Elles ne sont archivées que si l'archivage automatique est activé (`archiveMissing`, 3 confirmations espacées de 24 h) ; sinon les archiver depuis « Voir les fiches à vérifier ».
 
-## Bugs connus / risques (non corrigés)
-- Une vraie baisse SPA > 20 % bloque encore la synchro (même logique) : remonter temporairement `sourceMaxDropPercent` dans les réglages Source. Amélioration : accepter après N inventaires complets identiques.
-- Sessions « agent » réseau refuge créées à chaque requête sans cookie (/api/health, TV) → table `sessions` qui grossit ; purge seulement au démarrage.
-- Cron de synchro : un tick de 60 s peut sauter la minute programmée.
-- `running.add(kind)` avant l'INSERT du job (app.mjs) : verrou définitif si l'INSERT échoue.
+## Corrigé après 3.18.4 (non commité, non publié)
+- Sessions agent créées à chaque sonde `/api/health` depuis le réseau refuge → plus de session pour `/api/health` + purge des sessions expirées à chaque nouvelle session agent (`server/site-access.mjs`).
+- Verrou de tâche définitif si l'INSERT du job échoue → INSERT avant `running.add` (`server/app.mjs`).
+- Cron qui saute la minute programmée → rattrapage sur 15 min (`shared/sync-schedule.mjs`).
+- `/feed.xml` en `Cache-Control: public` → `private` (`server/extras.mjs`).
+- Sauvegarde bloquée par un original manquant → original ignoré et listé (`missing` dans le résultat et le manifeste) ; `.stage-*` de plus de 6 h supprimés (`server/backup.mjs`). Les purges (corbeille, dépôt, compression) vérifient toujours leurs propres originaux.
+- UI : lot découpé en envois ≤ 200 Mo (`src/upload-batches.js`) ; fermeture du dialogue pendant l'envoi → confirmation et annulation (`uploadWithProgress` accepte `signal`) + alerte `beforeunload` ; compagnon choisi conservé après une recherche ; suivi infini du test de source arrêté (`src/source-poll.js`).
+- Tests : `test/{sessions,cron-catchup,feed-cache,backup-missing,source-poll,upload-batches}3185.test.mjs`, et un test d'annulation dans `api-responses3183`.
+
+## Bugs connus / risques (restants)
+- Une vraie baisse SPA > 20 % bloque encore la synchro : remonter temporairement `sourceMaxDropPercent`. Amélioration : accepter après N inventaires complets identiques.
 - Dossier de dépôt : un fichier illisible est relu à chaque passage et consomme le quota de 100.
-- Rate limit login/PIN partagé si `TRUST_PROXY=false` derrière un proxy.
-- Sauvegarde : un original manquant fait échouer toute la sauvegarde ; `.stage-*` orphelins après arrêt brutal.
-- `/feed.xml` : `Cache-Control: public` même quand l'activité est réservée à l'équipe.
-- UI : lot de 30 photos sans plafond de poids total ; fermeture du dialogue d'upload pendant l'envoi ; option d'animal qui disparaît à la recherche ; polling infini du test de source si le job disparaît ; aperçus pleine résolution lourds sur mobile.
-- Mémoire : files d'attente sharp séparées (storage, exports, autres sans file) — plusieurs gros décodages simultanés restent possibles.
+- Rate limit login/PIN partagé si `TRUST_PROXY=false` derrière un proxy (réglage de déploiement).
+- UI : aperçus pleine résolution lourds sur mobile ; l'UI n'affiche pas encore `missing` d'une sauvegarde (seulement le journal d'audit).
+- Mémoire : files d'attente sharp séparées, donc plusieurs gros décodages simultanés restent possibles.
+- Test instable préexistant `inbox318` (voir plus bas).
 
 ## Release 3.18.3 publiée et déployée
 CI du tag au vert : application, Android, Docker et publication. Contrôles en prod : /api/health renvoie 3.18.3 ; une requête de 55 Mo traverse le proxy (401, sans code d'accès) ; /%61pi/animals renvoie 400.
@@ -45,4 +50,4 @@ CI du tag au vert : application, Android, Docker et publication. Contrôles en p
 - Test instable préexistant : `inbox318`, « each retention pass removes at most two hundred photos ». Il échoue aussi en 3.18.2 (1 fois sur 10), surtout sous charge. Échec observé : `verifyArchive` lève « Sauvegarde incomplète. » avec un manifeste de 202 fichiers pour 201 entrées comptées. Piste : `parser.on("end")` résout avant la fin de la dernière entrée. Non reproduit sur 56 essais instrumentés, donc non corrigé. Sans danger : la purge est annulée puis refaite au passage suivant.
 
 ## Prochaine action
-L'utilisateur, connecté : envoyer une photo de 30 à 40 Mo sur une fiche, puis lancer une synchronisation. L'inventaire SPA doit passer à environ 72 animaux et environ 58 fiches doivent apparaître « non retrouvées ». Ensuite, traiter les risques listés ci-dessus selon leur priorité.
+Avec l'accord de l'utilisateur : commit des correctifs listés dans « Corrigé après 3.18.4 », puis release 3.18.5 (skill release). Ensuite, en prod : envoyer un lot de plusieurs photos de 30-40 Mo depuis une fiche et lancer une synchronisation (inventaire SPA ≈ 72).

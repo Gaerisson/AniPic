@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
+import { sourceTestPollDone } from "./source-poll.js";
 import { Button } from "./ui.jsx";
 import { SyncScheduleSettings } from "./sync-schedule-settings.jsx";
 import {
@@ -34,12 +35,10 @@ export function SourceSettings({ values: v, change, notify }) {
       try {
         const d = await api("/admin/source/diagnostic");
         if (!alive) return;
-        if (d.job?.id === jobId) {
-          setDiagnostic(d);
-          if (d.job.state !== "running") {
-            setJobId(null);
-            return;
-          }
+        setDiagnostic(d);
+        if (sourceTestPollDone(d, jobId)) {
+          setJobId(null);
+          return;
         }
       } catch (e) {
         if (alive) {
