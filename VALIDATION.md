@@ -1,5 +1,20 @@
 # Vérifications — AniPic
 
+## V3.18.3 — Grandes photos, inventaire SPA et revue (6 décembre 2026)
+
+Causes racines établies avant correction. Upload : une requête non authentifiée de 30 Mo atteint l’application, donc le proxy de production n’est pas en cause ; les refus venaient de `MAX_UPLOAD_MB` absent (défaut 25 Mo) et de la limite de 40 MP. SPA : l’API publique annonce 41 chiens, 31 chats et 0 NAC le 6 décembre. La règle de baisse, mesurée par rapport aux 130 fiches locales, refusait chaque inventaire (−45 %) ; mesurée par rapport au dernier inventaire fiable (83), la baisse est de 13 %.
+
+**401 tests réussis**, aucun échec, ignoré ou annulé. Les 15 nouveaux tests ont été observés en échec avant correction :
+- envoi HTTP réel d’un JPEG de 37 Mo et 45 MP sur une fiche et dans le tri ;
+- refus au-delà de la limite (multipart compris) et au-delà de 120 MP, en 413 avec un message en français ;
+- PNG 16 bits refusé par le budget mémoire ;
+- reproduction du blocage 130 → 83 → 72 et maintien de la protection contre une baisse brutale, y compris avec un filtre d’espèce ;
+- contournement du code d’accès et des modules par `/%61pi/…` ;
+- réponses 413/502 HTML, 204, et page HTML renvoyée en 200 ;
+- limites du studio photo.
+
+Build web réussi (avertissement habituel sur les chunks). Cinq relectures indépendantes en lecture seule : les constats confirmés sont corrigés, un constat infirmé est écarté, et les points non traités sont listés dans `HANDOFF.md`. Non vérifié : un envoi réel en production, le studio photo sur mobile, Docker local et le déploiement NAS. APK et version native 3.14.0 inchangés.
+
 ## V3.18.2 — Tri, téléchargement et retrait du dépôt (16 novembre 2026)
 
 L’utilisateur confirme explicitement le retrait des fichiers sur disque après attribution/mise à l’écart, en plus du retrait de la file AniPic. Le nettoyage contrôle le reçu, le contenu source et la copie conservée, reste borné au dépôt dédié, refuse les jonctions et dossiers internes, journalise les captures temporaires et conserve les exports modifiés/remplacés. Les erreurs de permissions sont signalées sans annuler l’attribution. Annulation et restauration restent possibles depuis la copie AniPic.

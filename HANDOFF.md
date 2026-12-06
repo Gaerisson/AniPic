@@ -1,13 +1,13 @@
 # HANDOFF
 - Date : 2026-12-06
 - Dernier assistant : Claude Code (Opus 5.5)
-- Branche : main | commit de base : b462701 (3.18.2) — **changements non commités**
+- Branche : main | commit : 628239e (poussé sur origin/main ; prod toujours en 3.18.2, image non publiée)
 - Clone de travail : `C:\Users\gaetan\Documents\Codex\2026-12-06\anipic` (les anciennes copies `2026-10-13\voi\outputs\anipic` et `work\publish313` sont périmées, non touchées)
 
 ## Objectif
 1. Upload de photos de 30-40 Mo. 2. Écart « 130 dans AniPic ↔ 83 dans l'inventaire SPA ». 3. Revue du code.
 
-## Terminé (non commité, non déployé)
+## Terminé (commité et poussé, non déployé)
 - **Upload** — cause : Portainer ne définit pas `MAX_UPLOAD_MB` → défaut 25 Mo ; en plus refus des images > 40 MP. Le proxy laisse passer 30 Mo (testé). Correctif : défaut 60 Mo (max 200), décodage jusqu'à 120 MP partout où les originaux sont relus (`server/image-limits.mjs`), plafond de 512 Mo décodés à l'import (PNG 16 bits géants), messages 413 en français avec la limite, studio photo navigateur 60 Mo / 64 MP (`shared/photo-limits.mjs`).
 - **Écart SPA** — cause : `guardInventory` mesurait la baisse par rapport aux fiches **locales actives** (130). Les départs non confirmés gonflaient ce nombre → baisse > 20 % à chaque passage → inventaire jamais enregistré, absences jamais comptées → blocage auto-entretenu. Correctif : baisse mesurée par rapport au dernier inventaire fiable (83 → 72 = 13 %). API SPA publique le 2026-12-06 : 41 chiens + 31 chats + 0 NAC = 72.
 - **Revue** : contournement du code PIN et des modules désactivés par chemin encodé (`/%61pi/animals`) → refus 400 ; réponses non-JSON (413/502 d'un proxy) affichées en clair ; fiche animal qui pouvait afficher l'animal précédent ; worker du studio photo mort non remplacé ; % de baisse faux avec filtre d'espèce ; affiches de groupe qui chargeaient jusqu'à 60 originaux entiers en mémoire (réduits à 3200 px à la lecture) ; page HTML 200 (portail captif) prise pour un succès.
@@ -37,5 +37,8 @@ Non testé : upload réel en prod, comportement du proxy au-delà de 30 Mo, stud
 - UI : lot de 30 photos sans plafond de poids total ; fermeture du dialogue d'upload pendant l'envoi ; option d'animal qui disparaît à la recherche ; polling infini du test de source si le job disparaît ; aperçus pleine résolution lourds sur mobile.
 - Mémoire : files d'attente sharp séparées (storage, exports, autres sans file) — plusieurs gros décodages simultanés restent possibles.
 
+## Release 3.18.3 (préparée, non commitée)
+Version portée à 3.18.3 : package.json/lock, Dockerfile, compose, stacks Portainer, README, DEPLOIEMENT, CONTROLES_RELEASE. Ajouts : RELEASE_v3.18.3.md, entrées CHANGELOG et VALIDATION. Contrôles locaux : npm test 401/401, build web et build vidéo OK. Docker est absent du PC, donc check-deploy-config et l'image sont validés par la CI au tag. CI du commit 628239e : succès.
+
 ## Prochaine action
-Avec l'accord de l'utilisateur : commit sur main + push, release 3.18.3, mettre à jour la stack Portainer, puis vérifier en prod un upload de 35 Mo et l'alerte SPA après une synchro.
+Avec l'accord de l'utilisateur : commit « release: AniPic 3.18.3 » sur main, puis tag `v3.18.3` et push. Le tag publie l'image ghcr et la release GitHub. Ensuite, dans Portainer : image `ghcr.io/gaerisson/anipic:3.18.3` et `MAX_UPLOAD_MB` à 60 ou retiré. Vérifier enfin en prod un upload de 35 Mo et l'alerte SPA après une synchro.

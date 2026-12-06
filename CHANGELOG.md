@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 3.18.3 — Grandes photos et inventaire SPA débloqué
+
+Photos d’appareil de 30 à 40 Mo acceptées : 60 Mo par défaut, originaux jusqu’à 120 mégapixels, plafond mémoire au décodage et messages d’erreur en français avec la limite ; studio photo jusqu’à 60 Mo / 64 MP. L’écart « AniPic ↔ inventaire SPA » se résorbe : la baisse se mesure par rapport au dernier inventaire fiable, et non plus aux fiches locales qui gardaient les départs. Contournement du code d’accès par adresse encodée corrigé, réponses de proxy lisibles et fiches protégées des réponses tardives. [Notes de version](RELEASE_v3.18.3.md).
+
 ## 3.18.2 — Un tri qui se termine vraiment
 
 Cartes allégées avec le seul badge Photo SPA, boutons espacés et grandes photos plus pratiques sur téléphone. Téléchargement JPG dans le tri, file actualisée après un import direct sur une fiche. Les exports traités sont aussi retirés du dossier de dépôt après vérification de la copie AniPic ; restauration, fichiers modifiés, permissions et reprise après interruption sont pris en compte. [Notes de version](RELEASE_v3.18.2.md).
