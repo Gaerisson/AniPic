@@ -1,5 +1,11 @@
 # Vérifications — AniPic
 
+## V3.18.5 — Envois par lots, baisse SPA confirmée, sauvegardes (6 décembre 2026)
+
+Corrige les risques relevés à la revue de la 3.18.3. Chaque correctif a un test, observé en échec avant la correction, sauf l’avertissement de sauvegarde, écrit en même temps que le code : sessions de sonde et purge, rattrapage du cron, cache privé du RSS, sauvegarde sans original manquant et nettoyage de `.stage-*`, fin du suivi du test de source, découpage des lots en envois de 200 Mo, annulation d’un envoi, fichier illisible du dossier de dépôt, baisse SPA acceptée après 3 inventaires identiques sur 12 h (un diagnostic ne compte pas).
+
+Suite complète : **423 tests réussis**, aucun échec. Build web réussi. Non testé dans un vrai navigateur : la confirmation à la fermeture et l’alerte `beforeunload`.
+
 ## V3.18.4 — Bouton de l’alerte SPA (6 décembre 2026)
 
 Signalé en production après la 3.18.3 : le bouton **Vérifier la synchronisation** ne faisait rien. Cause : `NavLink` appelait toujours `preventDefault` puis un `onClick` absent, ce qui annulait le lien `#sync`. Ce bouton était le seul `NavLink` sans `onClick`. La logique de clic, extraite dans `src/nav-click.js`, est couverte par 3 tests : navigation native sans gestionnaire, routage interne avec gestionnaire, et nouvel onglet sur un clic modifié.

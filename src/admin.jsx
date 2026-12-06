@@ -1,3 +1,4 @@
+import { backupNotice } from "./job-messages.js";
 import { ServerClock } from "./journal-view.jsx";
 import "./admin315.css";
 import { ConnectionPreferences } from "./app-feedback.jsx";
@@ -103,15 +104,19 @@ export function Admin({
         previousJobs.current.get(job.id) === "running" &&
         job.state !== "running"
       ) {
+        const backup =
+          job.state === "done" && job.kind === "backup"
+            ? backupNotice(job.detail)
+            : null;
         notify(
           job.state === "done"
-            ? job.kind === "backup"
-              ? "Sauvegarde terminée et vérifiée."
+            ? backup
+              ? backup.message
               : job.kind === "archive_compress"
                 ? "Compression des archives terminée."
                 : "Synchronisation terminée."
             : job.detail,
-          job.state === "done" ? "success" : "error",
+          job.state === "done" && !backup?.warning ? "success" : "error",
         );
         reload();
       }
@@ -894,7 +899,9 @@ function JobHistory({ jobs }) {
                 </strong>
                 <small>
                   {j.state === "done"
-                    ? "Données traitées et opération enregistrée."
+                    ? j.kind === "backup" && backupNotice(j.detail).warning
+                      ? backupNotice(j.detail).message
+                      : "Données traitées et opération enregistrée."
                     : j.detail || "Traitement en cours…"}
                 </small>
               </div>

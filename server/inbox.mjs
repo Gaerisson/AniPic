@@ -23,6 +23,7 @@ const folderName = (value) =>
     .replace(/[\x00-\x1f]/g, "")
     .slice(0, 400);
 
+const FAILURE_RETRY_MS = 24 * 3600_000;
 export async function scanImports(db, c, userId = null) {
   assertStorage(c);
   if (!c.importDir)
@@ -81,6 +82,20 @@ export async function scanImports(db, c, userId = null) {
         result.skipped++;
         continue;
       }
+      // A file that failed unchanged is retried once a day, not at every pass:
+      // otherwise a few broken exports consume the quota of each scan.
+      const failure = db
+        .prepare("SELECT * FROM import_failures WHERE source_key=?")
+        .get(key);
+      if (
+        failure &&
+        failure.size === stat.size &&
+        failure.mtime_ms === stat.mtimeMs &&
+        Date.now() - Date.parse(failure.failed_at) < FAILURE_RETRY_MS
+      ) {
+        result.skipped++;
+        continue;
+      }
       if (processed >= 100) {
         result.more = true;
         break;
@@ -110,8 +125,12 @@ export async function scanImports(db, c, userId = null) {
         db.prepare(
           "INSERT INTO import_receipts VALUES (?,?,?,?,?) ON CONFLICT(source_key) DO UPDATE SET size=excluded.size,mtime_ms=excluded.mtime_ms,hash=excluded.hash,imported_at=excluded.imported_at",
         ).run(key, stat.size, stat.mtimeMs, importedHash.digest("hex"), now());
+        db.prepare("DELETE FROM import_failures WHERE source_key=?").run(key);
         result[photo.duplicate ? "duplicates" : "added"]++;
       } catch (e) {
+        db.prepare(
+          "INSERT INTO import_failures VALUES (?,?,?,?) ON CONFLICT(source_key) DO UPDATE SET size=excluded.size,mtime_ms=excluded.mtime_ms,failed_at=excluded.failed_at",
+        ).run(key, stat.size, stat.mtimeMs, now());
         if (result.errors.length < 10)
           result.errors.push({
             file: folderName(relative),

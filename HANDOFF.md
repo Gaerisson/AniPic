@@ -1,7 +1,7 @@
 # HANDOFF
 - Date : 2026-12-06
 - Dernier assistant : Claude Code (Opus 5.5)
-- Branche : main | tag v3.18.4 (voir git log) ; prod en 3.18.3 jusqu’au redéploiement Portainer de la 3.18.4
+- Branche : main | 3.18.5 préparée (commits locaux, non poussée, pas de tag) ; prod en 3.18.3/3.18.4 selon le dernier redéploiement Portainer
 - Clone de travail : `C:\Users\gaetan\Documents\Codex\2026-12-06\anipic` (les anciennes copies `2026-10-13\voi\outputs\anipic` et `work\publish313` sont périmées, non touchées)
 
 ## Objectif
@@ -18,27 +18,28 @@
 server/{app,config,storage,source-collect,group-posters,archive-compression,assignment-suggestions,communication,cutout-worker,exports,gazette,group-posters,logo-poster,photo-quality,similar-photos,source-match}.mjs, nouveau server/image-limits.mjs, shared/photo-limits.mjs, src/{api.js,dialogs.jsx,photo-editor.jsx}, compose.yml, .env.example, IMPORT_PHOTOS.md, docs/ARCHIVES.md, tests test/*3183.test.mjs (5 fichiers).
 
 ## Tests
-`npm test` → 401/401 réussis (2026-12-06, état final) ; `npm run build` → OK.
+`npm test` → 423/423 réussis (2026-12-06, 3.18.5) ; `npm run build` → OK.
 Non testé : upload réel en prod, comportement du proxy au-delà de 30 Mo, studio photo sur mobile (64 MP).
 
 ## Après déploiement (à vérifier en prod)
 - Si la stack Portainer définit `MAX_UPLOAD_MB=25` explicitement, la passer à 60 ou la retirer. Proxy : vérifier ≥ 60 Mo par requête (30 photos par lot envoyées en une requête depuis une fiche !).
 - Synchro SPA : à la prochaine synchro, l'inventaire passe à ~72 et ~58 fiches apparaissent « non retrouvées ». Elles ne sont archivées que si l'archivage automatique est activé (`archiveMissing`, 3 confirmations espacées de 24 h) ; sinon les archiver depuis « Voir les fiches à vérifier ».
 
-## Corrigé après 3.18.4 (non commité, non publié)
+## 3.18.5 (préparée, non publiée)
 - Sessions agent créées à chaque sonde `/api/health` depuis le réseau refuge → plus de session pour `/api/health` + purge des sessions expirées à chaque nouvelle session agent (`server/site-access.mjs`).
 - Verrou de tâche définitif si l'INSERT du job échoue → INSERT avant `running.add` (`server/app.mjs`).
 - Cron qui saute la minute programmée → rattrapage sur 15 min (`shared/sync-schedule.mjs`).
 - `/feed.xml` en `Cache-Control: public` → `private` (`server/extras.mjs`).
 - Sauvegarde bloquée par un original manquant → original ignoré et listé (`missing` dans le résultat et le manifeste) ; `.stage-*` de plus de 6 h supprimés (`server/backup.mjs`). Les purges (corbeille, dépôt, compression) vérifient toujours leurs propres originaux.
 - UI : lot découpé en envois ≤ 200 Mo (`src/upload-batches.js`) ; fermeture du dialogue pendant l'envoi → confirmation et annulation (`uploadWithProgress` accepte `signal`) + alerte `beforeunload` ; compagnon choisi conservé après une recherche ; suivi infini du test de source arrêté (`src/source-poll.js`).
-- Tests : `test/{sessions,cron-catchup,feed-cache,backup-missing,source-poll,upload-batches}3185.test.mjs`, et un test d'annulation dans `api-responses3183`.
+- Dossier de dépôt : fichier en échec mémorisé dans la table `import_failures` et retenté une fois par jour ou s'il est modifié (`server/inbox.mjs`, `server/db.mjs`).
+- Baisse SPA réelle : acceptée si le même inventaire complet est vu 3 fois sur au moins 12 h (`sourceDropConfirm:<scope>` dans settings ; seule la synchro enregistre, `guardInventory(..., { record: true })`, pas le diagnostic) (`server/source-collect.mjs`, `server/source.mjs`).
+- Administration : une sauvegarde avec originaux manquants est signalée (`src/job-messages.js`, `src/admin.jsx`).
+- Tests : `test/{sessions,cron-catchup,feed-cache,backup-missing,source-poll,upload-batches,inbox-failures,drop-confirm,backup-notice}3185.test.mjs`, et un test d'annulation dans `api-responses3183`.
 
 ## Bugs connus / risques (restants)
-- Une vraie baisse SPA > 20 % bloque encore la synchro : remonter temporairement `sourceMaxDropPercent`. Amélioration : accepter après N inventaires complets identiques.
-- Dossier de dépôt : un fichier illisible est relu à chaque passage et consomme le quota de 100.
 - Rate limit login/PIN partagé si `TRUST_PROXY=false` derrière un proxy (réglage de déploiement).
-- UI : aperçus pleine résolution lourds sur mobile ; l'UI n'affiche pas encore `missing` d'une sauvegarde (seulement le journal d'audit).
+- UI : aperçus pleine résolution lourds sur mobile.
 - Mémoire : files d'attente sharp séparées, donc plusieurs gros décodages simultanés restent possibles.
 - Test instable préexistant `inbox318` (voir plus bas).
 
@@ -50,4 +51,4 @@ CI du tag au vert : application, Android, Docker et publication. Contrôles en p
 - Test instable préexistant : `inbox318`, « each retention pass removes at most two hundred photos ». Il échoue aussi en 3.18.2 (1 fois sur 10), surtout sous charge. Échec observé : `verifyArchive` lève « Sauvegarde incomplète. » avec un manifeste de 202 fichiers pour 201 entrées comptées. Piste : `parser.on("end")` résout avant la fin de la dernière entrée. Non reproduit sur 56 essais instrumentés, donc non corrigé. Sans danger : la purge est annulée puis refaite au passage suivant.
 
 ## Prochaine action
-Avec l'accord de l'utilisateur : commit des correctifs listés dans « Corrigé après 3.18.4 », puis release 3.18.5 (skill release). Ensuite, en prod : envoyer un lot de plusieurs photos de 30-40 Mo depuis une fiche et lancer une synchronisation (inventaire SPA ≈ 72).
+Avec l'accord de l'utilisateur : `git push` puis tag `v3.18.5` (la CI publie l'image GHCR et la release), puis l'utilisateur met `ghcr.io/gaerisson/anipic:3.18.5` dans Portainer. En prod : envoyer un lot de plusieurs photos de 30-40 Mo depuis une fiche et lancer une synchronisation.

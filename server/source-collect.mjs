@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import * as cheerio from "cheerio";
 import { normalizeSnapshot, mergeSnapshots } from "./source.mjs";
 import { sourceDefaults, sourceFields } from "./preferences-schema.mjs";
@@ -87,7 +88,49 @@ export async function collectInventory(input, deps = {}) {
     durationMs: io.elapsed(),
   };
 }
-export function guardInventory(db, input, cfg) {
+// A real drop (many adoptions, refuge reorganised) blocked every sync until an
+// admin raised the threshold. The same complete inventory seen repeatedly over
+// half a day is no longer a glitch: accept it.
+const DROP_CONFIRMATIONS = 3;
+const DROP_CONFIRM_MS = 12 * 3600_000;
+function confirmDrop(db, scope, animals, record, at) {
+  const key = "sourceDropConfirm:" + scope;
+  const signature = createHash("sha256")
+    .update(animals.map((a) => a.sourceId).sort().join("|"))
+    .digest("hex");
+  let pending = null;
+  try {
+    pending = JSON.parse(
+      db.prepare("SELECT value FROM settings WHERE key=?").get(key)?.value ||
+        "null",
+    );
+  } catch {
+    pending = null;
+  }
+  const same = pending?.signature === signature;
+  const next = {
+    signature,
+    count: (same ? pending.count : 0) + (record ? 1 : 0),
+    firstAt: same ? pending.firstAt : at,
+  };
+  if (record)
+    db.prepare(
+      "INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+    ).run(key, JSON.stringify(next));
+  return {
+    confirmed:
+      record &&
+      next.count >= DROP_CONFIRMATIONS &&
+      at - next.firstAt >= DROP_CONFIRM_MS,
+    count: next.count,
+  };
+}
+export function guardInventory(
+  db,
+  input,
+  cfg,
+  { record = false, now: at = Date.now() } = {},
+) {
   const species = new Set(cfg.sourceSpecies);
   const animals = input.animals.filter(
     (a) =>
@@ -129,23 +172,34 @@ export function guardInventory(db, input, cfg) {
     !input.fetchedAt ||
     Math.abs(Date.now() - Date.parse(input.fetchedAt)) >
       cfg.sourceStaleHours * 3600_000;
+  const dropBlocked = drop > cfg.sourceMaxDropPercent;
+  const drift =
+    dropBlocked && input.complete && !scopedFilter && !stale
+      ? confirmDrop(db, input.scope, animals, record, at)
+      : null;
+  if (record && !dropBlocked)
+    db.prepare("DELETE FROM settings WHERE key=?").run(
+      "sourceDropConfirm:" + input.scope,
+    );
+  const dropConfirmed = Boolean(drift?.confirmed);
   // A filtered inventory must never mark animals outside that filter as absent.
   const absenceSafe =
     input.complete &&
     !scopedFilter &&
     !stale &&
-    drop <= cfg.sourceMaxDropPercent;
+    (!dropBlocked || dropConfirmed);
   return {
     ...input,
     animals,
     absenceSafe,
+    dropConfirmed,
     dropPercent: Math.round(drop * 10) / 10,
     protection: scopedFilter
       ? "Inventaire filtré : archivage automatique suspendu."
       : stale
         ? "Inventaire ancien ou non daté : archivage suspendu."
-        : drop > cfg.sourceMaxDropPercent
-          ? `Baisse de ${Math.round(drop)} % : archivage suspendu (seuil ${cfg.sourceMaxDropPercent} %).`
+        : dropBlocked && !dropConfirmed
+          ? `Baisse de ${Math.round(drop)} % : archivage suspendu (seuil ${cfg.sourceMaxDropPercent} %). Acceptée automatiquement si le même inventaire est confirmé ${DROP_CONFIRMATIONS} fois sur 12 h${drift ? ` (${drift.count}/${DROP_CONFIRMATIONS})` : ""}.`
           : !input.complete
             ? "Inventaire partiel : archivage suspendu."
             : "Inventaire complet et contrôlé.",

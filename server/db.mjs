@@ -82,6 +82,7 @@ export function openDb(c) {
     CREATE TABLE IF NOT EXISTS inbox_photos(id TEXT PRIMARY KEY,hash TEXT UNIQUE NOT NULL REFERENCES blobs(hash),filename TEXT NOT NULL,folder TEXT NOT NULL DEFAULT '',created_by TEXT REFERENCES users(id),created_at TEXT NOT NULL,archived_at TEXT);
     CREATE INDEX IF NOT EXISTS inbox_folder ON inbox_photos(archived_at,folder,created_at);
     CREATE TABLE IF NOT EXISTS import_receipts(source_key TEXT PRIMARY KEY,size INTEGER NOT NULL,mtime_ms REAL NOT NULL,hash TEXT NOT NULL,imported_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS import_failures(source_key TEXT PRIMARY KEY,size INTEGER NOT NULL,mtime_ms REAL NOT NULL,failed_at TEXT NOT NULL);
     PRAGMA user_version=7; COMMIT;`);
   if (version < 8)
     db.exec(`BEGIN;

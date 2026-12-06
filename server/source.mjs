@@ -681,7 +681,9 @@ export async function synchronize(db, deps = {}) {
   const { collectInventory, collectorConfig, guardInventory } =
     await import("./source-collect.mjs");
   const cfg = collectorConfig(settings(db));
-  const snapshot = guardInventory(db, await collectInventory(cfg, deps), cfg);
+  const snapshot = guardInventory(db, await collectInventory(cfg, deps), cfg, {
+    record: true,
+  });
   return {
     ...applySnapshot(db, snapshot),
     attempts: snapshot.attempts,

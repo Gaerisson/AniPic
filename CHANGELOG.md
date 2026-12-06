@@ -1,8 +1,8 @@
 # Journal des versions
 
-## Non publié
+## 3.18.5 — Envois fiables et synchro qui se débloque seule
 
-Les lots de grandes photos partent en plusieurs envois de 200 Mo au plus, ce qui évite la limite du reverse proxy. Un envoi en cours demande confirmation avant la fermeture et peut être annulé. Le compagnon choisi reste sélectionné après une nouvelle recherche. Une synchro programmée en cron ne saute plus sa minute quand le planificateur prend du retard. Un original manquant ne bloque plus toutes les sauvegardes : il est listé dans le résultat. Les dossiers temporaires laissés par un arrêt brutal sont nettoyés. Les sondes de santé ne créent plus de sessions sur le réseau du refuge, et les sessions expirées sont purgées. Le flux RSS n’est plus mis en cache public. Une tâche ne reste plus verrouillée si son enregistrement échoue. Le test de source arrête son suivi quand la tâche disparaît.
+Les lots de grandes photos partent en envois de 200 Mo au plus, et un envoi peut être annulé. Une vraie baisse de l’inventaire SPA est acceptée après 3 inventaires identiques sur 12 h, et une synchro programmée n’est plus manquée. Un original manquant ne bloque plus les sauvegardes et il est signalé. Un fichier illisible du dossier de dépôt n’est plus relu à chaque passage. Sessions de sonde, cache du flux RSS, verrou des opérations et suivi du test de source sont corrigés. [Notes de version](RELEASE_v3.18.5.md).
 
 ## 3.18.4 — Le bouton de l’alerte SPA répond
 
