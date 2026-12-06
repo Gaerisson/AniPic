@@ -1,7 +1,7 @@
 # HANDOFF
 - Date : 2026-12-06
 - Dernier assistant : Claude Code (Opus 5.5)
-- Branche : main | commit : 628239e (poussé sur origin/main ; prod toujours en 3.18.2, image non publiée)
+- Branche : main | tag v3.18.4 (voir git log) ; prod en 3.18.3 jusqu’au redéploiement Portainer de la 3.18.4
 - Clone de travail : `C:\Users\gaetan\Documents\Codex\2026-12-06\anipic` (les anciennes copies `2026-10-13\voi\outputs\anipic` et `work\publish313` sont périmées, non touchées)
 
 ## Objectif
@@ -37,8 +37,12 @@ Non testé : upload réel en prod, comportement du proxy au-delà de 30 Mo, stud
 - UI : lot de 30 photos sans plafond de poids total ; fermeture du dialogue d'upload pendant l'envoi ; option d'animal qui disparaît à la recherche ; polling infini du test de source si le job disparaît ; aperçus pleine résolution lourds sur mobile.
 - Mémoire : files d'attente sharp séparées (storage, exports, autres sans file) — plusieurs gros décodages simultanés restent possibles.
 
-## Release 3.18.3 (préparée, non commitée)
-Version portée à 3.18.3 : package.json/lock, Dockerfile, compose, stacks Portainer, README, DEPLOIEMENT, CONTROLES_RELEASE. Ajouts : RELEASE_v3.18.3.md, entrées CHANGELOG et VALIDATION. Contrôles locaux : npm test 401/401, build web et build vidéo OK. Docker est absent du PC, donc check-deploy-config et l'image sont validés par la CI au tag. CI du commit 628239e : succès.
+## Release 3.18.3 publiée et déployée
+CI du tag au vert : application, Android, Docker et publication. Contrôles en prod : /api/health renvoie 3.18.3 ; une requête de 55 Mo traverse le proxy (401, sans code d'accès) ; /%61pi/animals renvoie 400.
+
+## Correctif publié en 3.18.4
+- Bouton « Vérifier la synchronisation » de l'alerte SPA sans effet : `NavLink` annulait la navigation et n'appelait aucun `onClick`. Corrigé dans `src/nav-click.js` et `src/nav-link.jsx` : sans gestionnaire, le lien `#sync` suit sa navigation normale. Test : `test/nav-link3183.test.mjs`. C'était le seul `NavLink` sans `onClick`.
+- Test instable préexistant : `inbox318`, « each retention pass removes at most two hundred photos ». Il échoue aussi en 3.18.2 (1 fois sur 10), surtout sous charge. Échec observé : `verifyArchive` lève « Sauvegarde incomplète. » avec un manifeste de 202 fichiers pour 201 entrées comptées. Piste : `parser.on("end")` résout avant la fin de la dernière entrée. Non reproduit sur 56 essais instrumentés, donc non corrigé. Sans danger : la purge est annulée puis refaite au passage suivant.
 
 ## Prochaine action
-Avec l'accord de l'utilisateur : commit « release: AniPic 3.18.3 » sur main, puis tag `v3.18.3` et push. Le tag publie l'image ghcr et la release GitHub. Ensuite, dans Portainer : image `ghcr.io/gaerisson/anipic:3.18.3` et `MAX_UPLOAD_MB` à 60 ou retiré. Vérifier enfin en prod un upload de 35 Mo et l'alerte SPA après une synchro.
+L'utilisateur, connecté : envoyer une photo de 30 à 40 Mo sur une fiche, puis lancer une synchronisation. L'inventaire SPA doit passer à environ 72 animaux et environ 58 fiches doivent apparaître « non retrouvées ». Ensuite, traiter les risques listés ci-dessus selon leur priorité.

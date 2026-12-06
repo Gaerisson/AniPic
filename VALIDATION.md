@@ -1,5 +1,11 @@
 # Vérifications — AniPic
 
+## V3.18.4 — Bouton de l’alerte SPA (6 décembre 2026)
+
+Signalé en production après la 3.18.3 : le bouton **Vérifier la synchronisation** ne faisait rien. Cause : `NavLink` appelait toujours `preventDefault` puis un `onClick` absent, ce qui annulait le lien `#sync`. Ce bouton était le seul `NavLink` sans `onClick`. La logique de clic, extraite dans `src/nav-click.js`, est couverte par 3 tests : navigation native sans gestionnaire, routage interne avec gestionnaire, et nouvel onglet sur un clic modifié.
+
+Suite complète : **404 tests réussis**, aucun échec. Un premier passage avait fait échouer un test instable antérieur, `inbox318` « two hundred » : il échoue aussi en 3.18.2 (1 fois sur 10 sous charge). Il n’est pas reproduit sur 56 essais instrumentés ; voir `HANDOFF.md`. Le build web réussit. La CI du tag valide ensuite Android, Docker et le rendu MP4.
+
 ## V3.18.3 — Grandes photos, inventaire SPA et revue (6 décembre 2026)
 
 Causes racines établies avant correction. Upload : une requête non authentifiée de 30 Mo atteint l’application, donc le proxy de production n’est pas en cause ; les refus venaient de `MAX_UPLOAD_MB` absent (défaut 25 Mo) et de la limite de 40 MP. SPA : l’API publique annonce 41 chiens, 31 chats et 0 NAC le 6 décembre. La règle de baisse, mesurée par rapport aux 130 fiches locales, refusait chaque inventaire (−45 %) ; mesurée par rapport au dernier inventaire fiable (83), la baisse est de 13 %.
