@@ -65,6 +65,7 @@ import {
   hashPassword,
 } from "./auth.mjs";
 import { ingest, derivative, directoryBytes, sweepCache } from "./storage.mjs";
+import { tooLarge } from "./image-limits.mjs";
 import { createBackup, pruneBackups, removeBackup } from "./backup.mjs";
 import { normalizeSnapshot, applySnapshot, synchronize } from "./source.mjs";
 import { registerExtras } from "./extras.mjs";
@@ -196,6 +197,13 @@ export async function createApp(overrides = {}) {
     limits: { fileSize: c.maxUploadBytes, files: 30, fields: 10, parts: 40 },
     throwFileSizeLimit: true,
   });
+  // The router decodes the path, but access hooks test the raw URL: an encoded
+  // letter (/%61pi/...) would reach /api/... unseen. Browsers never encode
+  // unreserved characters, so such paths are refused outright.
+  app.addHook("onRequest", async (req, reply) => {
+    if (/%(?:[46][1-9a-f]|[57][0-9a]|3[0-9]|2[de]|5f|7e)/i.test(req.url.split("?")[0]))
+      return reply.code(400).send({ error: "Adresse invalide." });
+  });
   app.addHook("onRequest", async (req, reply) => {
     if (isAudienceRequest(req)) {
       req.user = null;
@@ -268,6 +276,21 @@ export async function createApp(overrides = {}) {
       }
     };
   app.setErrorHandler((error, req, reply) => {
+    // Multipart limits surface as English Fastify errors; keep them readable.
+    if (error.code === "FST_REQ_FILE_TOO_LARGE")
+      error = /\/photos(\?|$)/.test(req.url)
+        ? tooLarge(c.maxUploadBytes)
+        : Object.assign(new Error("Fichier trop volumineux."), {
+            statusCode: 413,
+          });
+    else if (error.code === "FST_FILES_LIMIT")
+      error = Object.assign(new Error("Trop de fichiers dans cet envoi."), {
+        statusCode: 413,
+      });
+    else if (["FST_PARTS_LIMIT", "FST_FIELDS_LIMIT"].includes(error.code))
+      error = Object.assign(new Error("Envoi invalide : trop de champs."), {
+        statusCode: 413,
+      });
     const status = error instanceof z.ZodError ? 400 : error.statusCode || 500;
     try {
       if (!isAudienceRequest(req)) recordError(db, req, error, status);
@@ -935,10 +958,7 @@ export async function createApp(overrides = {}) {
               part.file,
               part.filename,
             );
-            if (part.file.truncated)
-              throw Object.assign(new Error("Photo trop volumineuse."), {
-                statusCode: 413,
-              });
+            if (part.file.truncated) throw tooLarge(c.maxUploadBytes);
             results.push(result);
           } catch (e) {
             part.file.resume();

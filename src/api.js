@@ -1,4 +1,28 @@
 let csrf = "";
+// Reads any server or reverse-proxy answer; proxies send HTML on 413/502.
+export function readResponse(status, text) {
+  let data = null,
+    parsed = !text;
+  try {
+    data = text ? JSON.parse(text) : null;
+    parsed = true;
+  } catch {
+    data = null;
+  }
+  const ok = status >= 200 && status < 300;
+  if (ok && parsed && (data === null || typeof data === "object"))
+    return { ok, status, data: data ?? {} };
+  if (ok)
+    return { ok: false, status, error: "Réponse serveur invalide.", data: {} };
+  const error =
+    (data && typeof data.error === "string" && data.error) ||
+    (status === 413
+      ? "Envoi trop volumineux pour le serveur. Envoyez moins de photos à la fois ou vérifiez la limite du proxy."
+      : [502, 503, 504].includes(status)
+        ? "Serveur momentanément indisponible. Réessayez dans un instant."
+        : `Erreur serveur (HTTP ${status}).`);
+  return { ok: false, status, error, code: data?.code, data: data ?? {} };
+}
 export function uploadWithProgress(url, body, onProgress = () => {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -19,14 +43,12 @@ export function uploadWithProgress(url, body, onProgress = () => {}) {
     xhr.ontimeout = () =>
       reject(new Error("Import trop long. Vérifiez les fichiers déjà reçus."));
     xhr.onload = () => {
-      let data;
-      try {
-        data = JSON.parse(xhr.responseText);
-      } catch {
-        return reject(new Error("Réponse d’import invalide."));
-      }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else reject(new Error(data.error || "Import impossible."));
+      const r = readResponse(xhr.status, xhr.responseText);
+      if (r.ok) resolve(r.data);
+      else
+        reject(
+          Object.assign(new Error(r.error), { status: r.status, code: r.code }),
+        );
     };
     xhr.send(body);
   });
@@ -92,15 +114,13 @@ export async function api(url, options = {}) {
       at: Date.now(),
       latency: Date.now() - started,
     });
-    const data = await response
-      .json()
-      .catch(() => ({ error: "Réponse serveur invalide." }));
-    if (!response.ok)
-      throw Object.assign(new Error(data.error || "Opération impossible."), {
-        code: data.code,
+    const r = readResponse(response.status, await response.text());
+    if (!r.ok)
+      throw Object.assign(new Error(r.error), {
+        code: r.code,
         status: response.status,
       });
-    return data;
+    return r.data;
   } finally {
     pendingRequests--;
     feedback("anipic-requests", { pending: pendingRequests });

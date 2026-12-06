@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import QRCode from "qrcode";
 import { logoPosterLayout } from "../shared/logo-poster-layout.mjs";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 const esc = (s) =>
   String(s ?? "").replace(
     /[<>&"']/g,
@@ -31,7 +32,7 @@ export async function logoPosterImage(items, o, logo, lettering) {
     const s = positions[i],
       caption = Math.min(35, s.h * 0.27),
       photoH = s.h - caption;
-    const b = await sharp(item.buffer, { limitInputPixels: 40_000_000 })
+    const b = await sharp(item.buffer, { limitInputPixels: MAX_IMAGE_PIXELS })
       .rotate()
       .resize(Math.ceil(s.w * 2.4), Math.ceil(photoH * 2.4), {
         fit: "cover",
@@ -90,7 +91,7 @@ export async function logoPosterImage(items, o, logo, lettering) {
     o.output === "preview" ? 868 : { A4: 2480, A3: 3508, A2: 4960 }[o.format];
   return sharp(Buffer.from(svg), {
     density: (72 * width) / 1240,
-    limitInputPixels: 40_000_000,
+    limitInputPixels: MAX_IMAGE_PIXELS,
   })
     .png()
     .toBuffer();

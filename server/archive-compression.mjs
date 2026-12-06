@@ -8,6 +8,7 @@ import { id, now, transaction } from "./db.mjs";
 import { createBackup, fileHash } from "./backup.mjs";
 import { assertStorage } from "./config.mjs";
 import { beginMaintenance } from "./media-maintenance.mjs";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 const input = z.object({
   quality: z.number().int().min(65).max(95).default(82),
   maxDimension: z
@@ -23,7 +24,7 @@ export function archiveCandidates(db) {
 }
 async function optimized(c, blob, options) {
   return sharp(path.join(c.mediaDir, blob.hash), {
-    limitInputPixels: 40_000_000,
+    limitInputPixels: MAX_IMAGE_PIXELS,
   })
     .rotate()
     .resize(options.maxDimension, options.maxDimension, {

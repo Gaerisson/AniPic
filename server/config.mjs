@@ -7,6 +7,7 @@ import {
   constants,
 } from "node:fs";
 import { validateNetwork } from "./ip-access.mjs";
+import { DEFAULT_UPLOAD_MB, MAX_UPLOAD_MB } from "./image-limits.mjs";
 export const root = path.resolve(import.meta.dirname, "..");
 export function config(overrides = {}) {
   const number = (name, fallback, min, max) => {
@@ -46,7 +47,8 @@ export function config(overrides = {}) {
     ffmpegPath: process.env.FFMPEG_PATH || "",
     secureCookie: process.env.COOKIE_SECURE === "true",
     maxMediaBytes: number("MAX_MEDIA_MB", 512, 1, 4096) * 1024 ** 2,
-    maxUploadBytes: number("MAX_UPLOAD_MB", 25, 1, 100) * 1024 ** 2,
+    maxUploadBytes:
+      number("MAX_UPLOAD_MB", DEFAULT_UPLOAD_MB, 1, MAX_UPLOAD_MB) * 1024 ** 2,
     initialCacheBytes: number("CACHE_MB", 512, 16, 16384) * 1024 ** 2,
     trustProxy:
       process.env.TRUST_PROXY === "true"

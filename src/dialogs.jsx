@@ -230,10 +230,19 @@ export function AnimalDetail({
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
   }, [animal?.photos]);
-  const load = () =>
-    api("/animals/" + animalId)
-      .then(setAnimal)
-      .catch((e) => notify(e.message, "error"));
+  // Only the latest request may update the fiche: a late answer for the
+  // previous animal must not replace the one now displayed.
+  const loadSeq = useRef(0);
+  const load = () => {
+    const seq = ++loadSeq.current;
+    return api("/animals/" + animalId)
+      .then((next) => {
+        if (seq === loadSeq.current) setAnimal(next);
+      })
+      .catch((e) => {
+        if (seq === loadSeq.current) notify(e.message, "error");
+      });
+  };
   useEffect(() => {
     load();
   }, [animalId, version]);

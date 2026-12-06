@@ -23,6 +23,7 @@ import { exportPhoto, presentationCard } from "./exports.mjs";
 import { localPost } from "./social.mjs";
 import { publicAnimalMetadata } from "./animal-facts.mjs";
 import { compatibilityLabels } from "../video/facts.mjs";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 const UUID = z.string().uuid();
 const esc = (v) =>
   String(v ?? "").replace(
@@ -160,7 +161,7 @@ export async function posterImage(
   const vertical =
     input.focusY < 33 ? "top" : input.focusY > 66 ? "bottom" : "";
   const cover = await sharp(photo.buffer || path.join(c.mediaDir, photo.hash), {
-    limitInputPixels: 40e6,
+    limitInputPixels: MAX_IMAGE_PIXELS,
   })
     .rotate()
     .resize(box.w, box.h, {

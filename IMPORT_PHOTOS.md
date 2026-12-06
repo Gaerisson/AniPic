@@ -10,7 +10,7 @@ Vous pouvez conserver vos dossiers nommés `Chiens/Nala`, `Chats/Maya`, etc. Ils
 
 L’attribution est une transaction : une sélection périmée n’est pas classée à moitié. Les photos déjà présentes dans cet album ne sont pas ajoutées en double et leur visibilité n’est pas modifiée. Le classement réutilise les fichiers stockés ; aucune seconde copie physique n’est créée pendant l’attribution. Les photos à trier/écartées sont incluses dans les sauvegardes.
 
-**Écarter** conserve une photo dans la vue **Photos écartées**, d’où elle peut être restaurée. Cette action ne supprime pas l’original. Le dépôt se fait fichier après fichier, avec progression ; après une interruption, reprendre le même dossier ne duplique pas les photos encore à trier. Limites : 500 images par dépôt, 60 par page de sélection, limite par fichier définie par `MAX_UPLOAD_MB` (25 Mo par défaut).
+**Écarter** conserve une photo dans la vue **Photos écartées**, d’où elle peut être restaurée. Cette action ne supprime pas l’original. Le dépôt se fait fichier après fichier, avec progression ; après une interruption, reprendre le même dossier ne duplique pas les photos encore à trier. Limites : 500 images par dépôt, 60 par page de sélection, limite par fichier définie par `MAX_UPLOAD_MB` (60 Mo par défaut, 200 Mo maximum ; images jusqu’à 120 mégapixels).
 
 ## Dossier de dépôt sur le NAS, facultatif
 

@@ -1,7 +1,6 @@
 import { z } from "zod";
 import sharp from "sharp";
 import path from "node:path";
-import { promises as fs } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import QRCode from "qrcode";
 import { assertStorage } from "./config.mjs";
@@ -9,6 +8,7 @@ import { sourcePhotoBuffer } from "./source-photo.mjs";
 import { settings, audit } from "./db.mjs";
 import { publicAsset } from "./public-assets.mjs";
 import { logoPosterImage } from "./logo-poster.mjs";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 const UUID = z.string().uuid();
 export const groupPosterOptions = z
   .object({
@@ -110,7 +110,7 @@ export async function groupPosterImage(c, items, input, logoBuffer) {
       inset = o.template === "polaroid" ? 12 : o.template === "glass" ? 8 : 0;
     const iw = cw - inset * 2,
       ih = ch - caption - inset * 2;
-    const img = await sharp(item.buffer, { limitInputPixels: 40_000_000 })
+    const img = await sharp(item.buffer, { limitInputPixels: MAX_IMAGE_PIXELS })
       .rotate()
       .resize(
         Math.max(20, Math.ceil(iw * 2.4)),
@@ -172,7 +172,7 @@ export async function groupPosterImage(c, items, input, logoBuffer) {
     o.output === "preview" ? 868 : { A4: 2480, A3: 3508, A2: 4960 }[o.format];
   return sharp(Buffer.from(svg), {
     density: 72 * (width / 1240),
-    limitInputPixels: 40_000_000,
+    limitInputPixels: MAX_IMAGE_PIXELS,
   })
     .png()
     .toBuffer();
@@ -248,8 +248,19 @@ export async function registerGroupPosters(app, { db, c, authorized }) {
               const index = cursor++,
                 { a, photo } = pending[index];
               try {
+                // Up to 60 originals of 30-60 MB would exceed the container
+                // memory: keep a bounded copy, still sharper than any cell.
                 const buffer = photo
-                  ? await fs.readFile(path.join(c.mediaDir, photo.hash))
+                  ? await sharp(path.join(c.mediaDir, photo.hash), {
+                      limitInputPixels: MAX_IMAGE_PIXELS,
+                    })
+                      .rotate()
+                      .resize(3200, 3200, {
+                        fit: "inside",
+                        withoutEnlargement: true,
+                      })
+                      .jpeg({ quality: 92 })
+                      .toBuffer()
                   : await sourcePhotoBuffer(db, c, a.id, 1280);
                 items[index] = { name: a.name, buffer };
               } catch {

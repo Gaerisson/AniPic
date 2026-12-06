@@ -4,6 +4,7 @@ import { z } from "zod";
 import path from "node:path";
 import { ZipFile } from "yazl";
 import { createReadStream } from "node:fs";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 const xml = (value) =>
   String(value ?? "").replace(
     /[<>&"']/g,
@@ -44,7 +45,7 @@ export async function exportPhoto(
     });
   return limit(async () => {
     let image = sharp(photo.buffer || path.join(c.mediaDir, photo.hash), {
-      limitInputPixels: 40_000_000,
+      limitInputPixels: MAX_IMAGE_PIXELS,
     }).rotate();
     const width = dimensions[size];
     if (layout === "fit")
@@ -109,7 +110,7 @@ export async function presentationCard(c, animal, photo, input = {}) {
     const image = await sharp(
       photo.buffer || path.join(c.mediaDir, photo.hash),
       {
-        limitInputPixels: 40_000_000,
+        limitInputPixels: MAX_IMAGE_PIXELS,
       },
     )
       .rotate()

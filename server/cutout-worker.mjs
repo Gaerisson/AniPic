@@ -8,6 +8,7 @@ import {
   RawImage,
   env,
 } from "@huggingface/transformers";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 
 export const MODEL = "studioludens/birefnet-lite-512";
 export const REVISION = "962e67969ec6acec9c19fab76acee4f5e22e990c";
@@ -50,7 +51,7 @@ if (parentPort) {
     const processor = await AutoProcessor.from_pretrained(MODEL, options);
     parentPort.postMessage({ stage: "Détourage de l’animal…", progress: null });
     const { data, info } = await sharp(Buffer.from(workerData.image), {
-      limitInputPixels: 40e6,
+      limitInputPixels: MAX_IMAGE_PIXELS,
     })
       .rotate()
       .resize(2048, 2048, { fit: "inside", withoutEnlargement: true })

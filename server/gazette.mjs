@@ -20,6 +20,7 @@ import {
 } from "./gazette-data.mjs";
 import { gazettePages, gazetteSocial } from "./gazette-render.mjs";
 import { gazetteSourceRevision } from "../shared/gazette-content.mjs";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 export { gazetteOptions, gazetteMonth, gazettePages };
 
 export async function registerGazette(app, { db, c, authorized, jobs }) {
@@ -136,7 +137,7 @@ export async function registerGazette(app, { db, c, authorized, jobs }) {
                     { publicOnly: true },
                   );
                   const buffer = await sharp(s.buffer, {
-                    limitInputPixels: 40e6,
+                    limitInputPixels: MAX_IMAGE_PIXELS,
                   })
                     .rotate()
                     .flatten({ background: "#fff" })

@@ -1,8 +1,9 @@
 import sharp from "sharp";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 
 // Relative technical indicators, never a judgement of the animal or its expression.
 export async function photoQuality(buffer) {
-  const image = sharp(buffer, { limitInputPixels: 40e6 }).rotate();
+  const image = sharp(buffer, { limitInputPixels: MAX_IMAGE_PIXELS }).rotate();
   const original = await image.metadata();
   const { data, info } = await image
     .clone()

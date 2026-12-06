@@ -3,6 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { audit, now } from "./db.mjs";
 import { assertStorage } from "./config.mjs";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 export function hamming(a, b) {
   let value = BigInt("0x" + a) ^ BigInt("0x" + b),
     count = 0;
@@ -13,7 +14,7 @@ export function hamming(a, b) {
   return count;
 }
 export async function fingerprint(file) {
-  const pixels = await sharp(file, { limitInputPixels: 40e6 })
+  const pixels = await sharp(file, { limitInputPixels: MAX_IMAGE_PIXELS })
     .rotate()
     .flatten({ background: "#888888" })
     .resize(9, 8, { fit: "fill" })

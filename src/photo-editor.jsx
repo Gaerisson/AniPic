@@ -1,5 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import {
+  editorFileProblem,
+  editorSizeProblem,
+} from "../shared/photo-limits.mjs";
+import {
   Upload,
   Download,
   RotateCw,
@@ -107,6 +111,9 @@ export default function PhotoEditor({ initial, canEdit, user, notify }) {
         data.error ? task.reject(Error(data.error)) : task.resolve(data);
       };
       w.onerror = () => {
+        // Fall back to main-thread rendering instead of posting to a dead worker.
+        if (worker.current === w) worker.current = null;
+        w.terminate();
         for (const task of jobs.current.values())
           task.reject(
             Error("Le moteur photo a été interrompu. Rechargez la photo."),
@@ -125,6 +132,9 @@ export default function PhotoEditor({ initial, canEdit, user, notify }) {
     };
   }, []);
   function request(type, options, settings, bitmap) {
+    // The bitmap was transferred to a worker that has since crashed.
+    if (!worker.current && !source.current && type !== "load")
+      return Promise.reject(Error("Le moteur photo a été interrompu. Rechargez la photo."));
     if (!worker.current)
       return type === "load"
         ? Promise.resolve()
@@ -154,20 +164,15 @@ export default function PhotoEditor({ initial, canEdit, user, notify }) {
     setReady(false);
     previewSeq.current++;
     try {
-      if (
-        chosen.size > 30 * 1024 ** 2 ||
-        !/^image\/(jpeg|png|webp|avif)$/.test(chosen.type)
-      )
-        throw Error("Utilisez JPEG, PNG, WebP ou AVIF, jusqu’à 30 Mo.");
+      const fileProblem = editorFileProblem(chosen);
+      if (fileProblem) throw Error(fileProblem);
       const bitmap = await createImageBitmap(chosen, {
         imageOrientation: "from-image",
       });
-      if (
-        bitmap.width * bitmap.height > 40_000_000 ||
-        Math.max(bitmap.width, bitmap.height) > 12000
-      ) {
+      const sizeProblem = editorSizeProblem(bitmap.width, bitmap.height);
+      if (sizeProblem) {
         bitmap.close();
-        throw Error("Photo limitée à 40 mégapixels et 12 000 px par côté.");
+        throw Error(sizeProblem);
       }
       const dimensions = { width: bitmap.width, height: bitmap.height };
       source.current?.close();

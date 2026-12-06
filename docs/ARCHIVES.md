@@ -35,7 +35,7 @@ Télécharger la sauvegarde protégée depuis **Sauvegardes**, puis suivre la [p
 
 ## Taille des imports vidéo
 
-`MAX_MEDIA_MB=512` fixe la limite par fichier audio/vidéo ; la valeur acceptée va de 1 à 4 096 Mo. Elle est transmise par les deux fichiers Compose principaux. Redéployer l’application après modification. Adapter aussi les limites de requête et de délai du reverse proxy si nécessaire. Une image reste limitée par `MAX_UPLOAD_MB` (25 Mo par défaut).
+`MAX_MEDIA_MB=512` fixe la limite par fichier audio/vidéo ; la valeur acceptée va de 1 à 4 096 Mo. Elle est transmise par les deux fichiers Compose principaux. Redéployer l’application après modification. Adapter aussi les limites de requête et de délai du reverse proxy si nécessaire. Une image reste limitée par `MAX_UPLOAD_MB` (60 Mo par défaut, 200 Mo maximum ; images jusqu’à 120 mégapixels).
 
 © 2026 Gaerisson
 ## Supprimer une archive et vider la corbeille

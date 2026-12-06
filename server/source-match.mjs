@@ -4,11 +4,12 @@ import sharp from "sharp";
 import { z } from "zod";
 import { now } from "./db.mjs";
 import { sourcePhotoBuffer } from "./source-photo.mjs";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 const fingerprints = new Map();
 let active = 0;
 const waiting = [];
 export async function photoFingerprint(input, ratio) {
-  let image = sharp(input, { limitInputPixels: 40e6 }).rotate();
+  let image = sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS }).rotate();
   if (ratio) {
     const m = await image.metadata();
     const width = m.autoOrient?.width || m.width,

@@ -3,6 +3,7 @@ import { normalizeSnapshot, mergeSnapshots } from "./source.mjs";
 import { sourceDefaults, sourceFields } from "./preferences-schema.mjs";
 import { z } from "zod";
 import { collectorIO } from "./source-request.mjs";
+import { readPresence } from "./source-presence.mjs";
 export function collectorConfig(cfg) {
   return {
     ...cfg,
@@ -111,11 +112,19 @@ export function guardInventory(db, input, cfg) {
         species.has(a.species) &&
         (cfg.sourceImportReserved || a.status !== "reserved"),
     ).length;
-  const drop = existing
-    ? Math.max(0, ((existing - animals.length) / existing) * 100)
-    : 0;
+  // Measure the drop against the last trusted inventory. Local active fiches
+  // also hold departures that were never confirmed; using them as baseline
+  // made the guard block every later inventory and froze the gap forever.
   const scopedFilter =
     cfg.sourceSpecies.length !== 3 || !cfg.sourceImportReserved;
+  // The trusted inventory is unfiltered: only comparable without a filter.
+  const trusted = scopedFilter
+    ? 0
+    : readPresence(db, input.scope)?.sourceIds.length;
+  const baseline = trusted || existing;
+  const drop = baseline
+    ? Math.max(0, ((baseline - animals.length) / baseline) * 100)
+    : 0;
   const stale =
     !input.fetchedAt ||
     Math.abs(Date.now() - Date.parse(input.fetchedAt)) >

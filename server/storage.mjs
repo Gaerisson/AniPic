@@ -9,6 +9,14 @@ import sharp from "sharp";
 import { id, now, transaction } from "./db.mjs";
 import { assertStorage } from "./config.mjs";
 import { cleanupProcessedImports } from "./import-cleanup.mjs";
+import {
+  MAX_IMAGE_PIXELS,
+  DEFAULT_DECODED_BYTES,
+  decodedBytes,
+  tooHeavy,
+  tooLarge,
+  uploadFailure,
+} from "./image-limits.mjs";
 const ALLOWED = new Set(["jpeg", "png", "webp", "avif"]);
 sharp.concurrency(1);
 sharp.cache({ memory: 32, files: 0, items: 128 });
@@ -46,24 +54,16 @@ export async function ingest(
       new Transform({
         transform(chunk, encoding, cb) {
           size += chunk.length;
-          if (size > c.maxUploadBytes)
-            return cb(
-              Object.assign(new Error("Photo trop volumineuse."), {
-                statusCode: 413,
-              }),
-            );
+          if (size > c.maxUploadBytes) return cb(tooLarge(c.maxUploadBytes));
           hash.update(chunk);
           cb(null, chunk);
         },
       }),
       createWriteStream(tmp, { flags: "wx", mode: 0o600 }),
     );
-    if (readable.truncated)
-      throw Object.assign(new Error("Photo trop volumineuse."), {
-        statusCode: 413,
-      });
+    if (readable.truncated) throw tooLarge(c.maxUploadBytes);
     const metadata = await limited(() =>
-      sharp(tmp, { limitInputPixels: 40_000_000, animated: false }).metadata(),
+      sharp(tmp, { limitInputPixels: MAX_IMAGE_PIXELS, animated: false }).metadata(),
     );
     if (
       !ALLOWED.has(metadata.format) ||
@@ -75,9 +75,11 @@ export async function ingest(
         new Error("JPEG, PNG, WebP ou AVIF statique requis."),
         { statusCode: 400 },
       );
+    if (decodedBytes(metadata) > (c.maxDecodedBytes ?? DEFAULT_DECODED_BYTES))
+      throw tooHeavy();
     // Decode once to reject corrupt files and decoder bombs before publication.
     await limited(() =>
-      sharp(tmp, { limitInputPixels: 40_000_000 })
+      sharp(tmp, { limitInputPixels: MAX_IMAGE_PIXELS })
         .resize(8, 8, { fit: "inside" })
         .raw()
         .toBuffer(),
@@ -192,6 +194,8 @@ export async function ingest(
       duplicate: false,
       ...(sourceCleanup ? { sourceCleanup } : {}),
     };
+  } catch (e) {
+    throw uploadFailure(e, c.maxUploadBytes);
   } finally {
     await fs.unlink(tmp).catch(() => {});
     finishWrite();
@@ -239,7 +243,7 @@ export async function derivative(c, blob, width, quality, limit) {
     const tmp = path.join(c.cacheDir, `.resize-${randomUUID()}`);
     try {
       await sharp(path.join(c.mediaDir, blob.hash), {
-        limitInputPixels: 40_000_000,
+        limitInputPixels: MAX_IMAGE_PIXELS,
       })
         .rotate()
         .resize(width, null, { withoutEnlargement: true })

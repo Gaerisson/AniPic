@@ -5,11 +5,12 @@ import { id } from "./db.mjs";
 import { publicSpaImage } from "./animal-facts.mjs";
 import { sourcePhotoBuffer } from "./source-photo.mjs";
 import { missingAnimalIds } from "./source-presence.mjs";
+import { MAX_IMAGE_PIXELS } from "./image-limits.mjs";
 
 // Small local descriptors: no upload to an AI service, model or model download.
 // Centre-weighting limits (but cannot eliminate) similarities in backgrounds.
 export async function visualDescriptor(input) {
-  const pixels = await sharp(input, { limitInputPixels: 40e6 })
+  const pixels = await sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS })
     .rotate()
     .flatten({ background: "#fff" })
     .toColourspace("srgb")
