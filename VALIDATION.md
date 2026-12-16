@@ -1,5 +1,11 @@
 # Vérifications — AniPic
 
+## V3.18.6 — Lien de collection, aperçus et audit (17 décembre 2026)
+
+Lien de collection couvert par 4 tests : réservé aux comptes autorisés et aux albums publics ; page sans PIN qui n’affiche que les photos visibles ; refus des photos masquées, des photos d’un sous-album et de la photo SPA ; arrêt quand l’album redevient privé ou quand l’animal est archivé ; migration de la contrainte de la table des partages sans perte des liens existants. Testé aussi de bout en bout dans l’app de démo : création du lien depuis l’album, puis ouverture de la page publique. Aperçus : 3 tests (miniatures préparées une à une, échec de décodage sans erreur, arrêt anticipé). Audit de sécurité fait par un agent en lecture seule. Ses 2 constats confirmés sont corrigés, chacun avec un test vu en échec avant le correctif : téléchargement anonyme d’une photo supprimée, exceptions du code PIN non ancrées. `npm audit fix` appliqué sans changement de version majeure.
+
+Suite complète : **432 tests réussis**, aucun échec. Build web réussi.
+
 ## V3.18.5 — Envois par lots, baisse SPA confirmée, sauvegardes (6 décembre 2026)
 
 Corrige les risques relevés à la revue de la 3.18.3. Chaque correctif a un test, observé en échec avant la correction, sauf l’avertissement de sauvegarde, écrit en même temps que le code : sessions de sonde et purge, rattrapage du cron, cache privé du RSS, sauvegarde sans original manquant et nettoyage de `.stage-*`, fin du suivi du test de source, découpage des lots en envois de 200 Mo, annulation d’un envoi, fichier illisible du dossier de dépôt, baisse SPA acceptée après 3 inventaires identiques sur 12 h (un diagnostic ne compte pas).

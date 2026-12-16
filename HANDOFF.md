@@ -37,7 +37,7 @@ Non testé : upload réel en prod, comportement du proxy au-delà de 30 Mo, stud
 - Administration : une sauvegarde avec originaux manquants est signalée (`src/job-messages.js`, `src/admin.jsx`).
 - Tests : `test/{sessions,cron-catchup,feed-cache,backup-missing,source-poll,upload-batches,inbox-failures,drop-confirm,backup-notice}3185.test.mjs`, et un test d'annulation dans `api-responses3183`.
 
-## Après 3.18.5 (non commité, non publié)
+## 3.18.6 (préparée : commits locaux, non poussée, pas de tag)
 - Lien vers une collection : `public_shares.kind='collection'` (migration de la contrainte CHECK au démarrage, liens existants conservés), seulement pour un album public sur toute sa lignée. La page `/s/:token` affiche les photos d'album (images seulement) et les photos de fiches visibles (non masquées, non archivées, animal non archivé ni en corbeille), sans sous-albums, 120 max. Bouton « Copier le lien collection » dans l'en-tête de l'album (`src/album-manager.jsx`, `src/share-link.jsx`).
 - Aperçus d'envoi : miniatures de 320 px faites une à une au-delà de 4 Mo (`src/upload-thumbs.js`, `src/upload-feedback.jsx`).
 - Sécurité (audit 2026-12-16) : téléchargement anonyme d'une photo supprimée refusé (`server/extras.mjs` findPhoto) ; exceptions du code PIN ancrées (`server/site-access.mjs`) ; `npm audit fix` sans changement majeur (le seul critique, cross-spawn, est corrigé).
@@ -58,4 +58,4 @@ CI du tag au vert : application, Android, Docker et publication. Contrôles en p
 - Test instable préexistant : `inbox318`, « each retention pass removes at most two hundred photos ». Il échoue aussi en 3.18.2 (1 fois sur 10), surtout sous charge. Échec observé : `verifyArchive` lève « Sauvegarde incomplète. » avec un manifeste de 202 fichiers pour 201 entrées comptées. Piste : `parser.on("end")` résout avant la fin de la dernière entrée. Non reproduit sur 56 essais instrumentés, donc non corrigé. Sans danger : la purge est annulée puis refaite au passage suivant.
 
 ## Prochaine action
-Avec l'accord de l'utilisateur : commit des changements « Après 3.18.5 », puis release 3.18.6 (skill release). En prod : rendre un album public, copier son lien, l'ouvrir en navigation privée.
+Avec l'accord de l'utilisateur : `git push` puis tag `v3.18.6` (la CI publie l'image GHCR et la release). Puis Portainer : image `ghcr.io/gaerisson/anipic:3.18.6`. En prod : rendre un album public, copier son lien, l'ouvrir en navigation privée.

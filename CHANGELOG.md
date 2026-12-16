@@ -1,8 +1,8 @@
 # Journal des versions
 
-## Non publié
+## 3.18.6 — Partager une collection
 
-**Lien vers une collection** : depuis un album public, « Copier le lien collection » crée un lien valable 30 jours, sans compte ni code PIN. Le lien est désactivable. La page partagée montre les photos visibles de l’album (sans vidéos ni sous-albums), avec téléchargement JPG. Les aperçus avant envoi utilisent de petites miniatures préparées une à une, ce qui évite de saturer la mémoire des téléphones avec des photos de 40 Mo. Sécurité : une photo supprimée ne peut plus être téléchargée sans connexion, les exceptions du code d’accès ne couvrent plus les routes qui commencent seulement comme `/api/health` ou `/api/session`, et les dépendances corrigibles sans changement de version majeure sont mises à jour (cross-spawn, fast-uri, glob, minimatch, terser).
+Un album public se partage maintenant par un lien de 30 jours, sans compte ni code PIN, que l’on peut désactiver. La page partagée affiche les photos visibles de l’album, avec téléchargement JPG. Les aperçus avant envoi sont de petites miniatures, ce qui ménage la mémoire des téléphones. Après audit, une photo supprimée n’est plus téléchargeable sans connexion, les exceptions du code d’accès ne couvrent plus que les routes exactes, et les dépendances sont mises à jour. [Notes de version](RELEASE_v3.18.6.md).
 
 ## 3.18.5 — Envois fiables et synchro qui se débloque seule
 
