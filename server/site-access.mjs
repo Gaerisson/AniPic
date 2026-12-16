@@ -168,7 +168,7 @@ export function siteAccessHook(db, c) {
       !googleEntry &&
       !publicTV &&
       /^(?:\/api\/|\/media\/|\/feed\.xml)/.test(req.url) &&
-      !/^\/api\/(?:health|session|gate(?:\/|$)|login(?:\?|$)|demo-session(?:\?|$))/.test(
+      !/^\/api\/(?:health(?:\?|$)|session(?:\?|$)|gate(?:\/|$)|login(?:\?|$)|demo-session(?:\?|$))/.test(
         req.url,
       )
     )

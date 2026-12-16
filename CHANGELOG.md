@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Non publié
+
+**Lien vers une collection** : depuis un album public, « Copier le lien collection » crée un lien valable 30 jours, sans compte ni code PIN. Le lien est désactivable. La page partagée montre les photos visibles de l’album (sans vidéos ni sous-albums), avec téléchargement JPG. Les aperçus avant envoi utilisent de petites miniatures préparées une à une, ce qui évite de saturer la mémoire des téléphones avec des photos de 40 Mo. Sécurité : une photo supprimée ne peut plus être téléchargée sans connexion, les exceptions du code d’accès ne couvrent plus les routes qui commencent seulement comme `/api/health` ou `/api/session`, et les dépendances corrigibles sans changement de version majeure sont mises à jour (cross-spawn, fast-uri, glob, minimatch, terser).
+
 ## 3.18.5 — Envois fiables et synchro qui se débloque seule
 
 Les lots de grandes photos partent en envois de 200 Mo au plus, et un envoi peut être annulé. Une vraie baisse de l’inventaire SPA est acceptée après 3 inventaires identiques sur 12 h, et une synchro programmée n’est plus manquée. Un original manquant ne bloque plus les sauvegardes et il est signalé. Un fichier illisible du dossier de dépôt n’est plus relu à chaque passage. Sessions de sonde, cache du flux RSS, verrou des opérations et suivi du test de source sont corrigés. [Notes de version](RELEASE_v3.18.5.md).

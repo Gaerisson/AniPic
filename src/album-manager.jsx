@@ -232,6 +232,17 @@ export function ManagedAlbumContent({
               </Button>
             </>
           )}
+          {user &&
+            ["admin", "editor", "agent", "volunteer"].includes(user.role) &&
+            !trash && (
+              <ShareLink
+                key={album.id + ":" + album.effective_public}
+                kind="collection"
+                targetId={album.id}
+                notify={notify}
+                unavailable={!album.effective_public}
+              />
+            )}
           {user && album.photos.length > 0 && (
             <a
               className="button secondary"

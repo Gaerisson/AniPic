@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { z } from "zod";
 import sharp from "sharp";
-import { id, now, audit, settings } from "./db.mjs";
+import { id, now, audit, settings, transaction } from "./db.mjs";
 import { hashToken } from "./auth.mjs";
 import { derivative } from "./storage.mjs";
 import { sourcePhotoBuffer } from "./source-photo.mjs";
@@ -12,7 +12,10 @@ import { publicAlbum } from "./albums.mjs";
 
 const roles = ["admin", "editor", "agent", "volunteer"];
 const targetSchema = z
-  .object({ kind: z.enum(["animal", "photo"]), targetId: z.string().uuid() })
+  .object({
+    kind: z.enum(["animal", "photo", "collection"]),
+    targetId: z.string().uuid(),
+  })
   .strict();
 const escape = (value = "") =>
   String(value ?? "").replace(
@@ -29,7 +32,7 @@ const missing = () =>
     ),
     { statusCode: 404 },
   );
-const css = `:root{color-scheme:light;font-family:system-ui,sans-serif;color:#24231f;background:#f6f3ed}*{box-sizing:border-box}body{margin:0}main{max-width:1020px;margin:auto;padding:28px 20px 48px}.brand{font-size:24px;font-weight:850;margin-bottom:32px}.brand span{color:#b7521b}.app-entry{margin:0 0 28px}.open-app{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:11px 18px;border-radius:999px;background:#a94e1c;color:white;font-size:15px;font-weight:700;text-decoration:none}.open-app:hover{background:#873d15}.open-app:focus-visible{outline:3px solid #24231f;outline-offset:4px}.tag{font-size:13px;color:#6b533e;letter-spacing:.03em}h1{font-size:clamp(30px,6vw,54px);line-height:1.1;margin:12px 0 20px}h1:after{content:'.';color:#bd5d25}p{line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}.facts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}.facts span{border:1px solid #ddd3c4;border-radius:20px;padding:8px 14px;font-size:14px}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;margin:28px 0}figure{margin:0;padding:12px;background:white;border-radius:20px;box-shadow:0 8px 30px #3021120c}figure:first-child{grid-column:1/-1}img{display:block;width:100%;max-height:72vh;object-fit:contain;border-radius:12px;background:#f2eee8}figcaption{padding:12px 4px 2px;line-height:1.5;overflow-wrap:anywhere}a{color:#914317;text-underline-offset:3px}.download{display:inline-block;margin:12px 4px 4px}footer{margin-top:36px;border-top:1px solid #ddd3c4;padding-top:18px;color:#756c62;font-size:13px}.notice{background:white;border-radius:20px;padding:24px}@media(max-width:440px){main{padding:20px 16px}.brand{margin-bottom:24px}}`;
+const css = `:root{color-scheme:light;font-family:system-ui,sans-serif;color:#24231f;background:#f6f3ed}*{box-sizing:border-box}body{margin:0}main{max-width:1020px;margin:auto;padding:28px 20px 48px}.brand{font-size:24px;font-weight:850;margin-bottom:32px}.brand span{color:#b7521b}.app-entry{margin:0 0 28px}.open-app{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:11px 18px;border-radius:999px;background:#a94e1c;color:white;font-size:15px;font-weight:700;text-decoration:none}.open-app:hover{background:#873d15}.open-app:focus-visible{outline:3px solid #24231f;outline-offset:4px}.tag{font-size:13px;color:#6b533e;letter-spacing:.03em}h1{font-size:clamp(30px,6vw,54px);line-height:1.1;margin:12px 0 20px}h1:after{content:'.';color:#bd5d25}p{line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}.facts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}.facts span{border:1px solid #ddd3c4;border-radius:20px;padding:8px 14px;font-size:14px}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;margin:28px 0}figure{margin:0;padding:12px;background:white;border-radius:20px;box-shadow:0 8px 30px #3021120c}figure:first-child{grid-column:1/-1}.gallery.uniform figure:first-child{grid-column:auto}.gallery.uniform img{aspect-ratio:4/3;object-fit:cover;max-height:none}img{display:block;width:100%;max-height:72vh;object-fit:contain;border-radius:12px;background:#f2eee8}figcaption{padding:12px 4px 2px;line-height:1.5;overflow-wrap:anywhere}a{color:#914317;text-underline-offset:3px}.download{display:inline-block;margin:12px 4px 4px}footer{margin-top:36px;border-top:1px solid #ddd3c4;padding-top:18px;color:#756c62;font-size:13px}.notice{background:white;border-radius:20px;padding:24px}@media(max-width:440px){main{padding:20px 16px}.brand{margin-bottom:24px}}`;
 
 function headers(reply) {
   return reply
@@ -60,10 +63,22 @@ async function sendPhoto(reply, data, download) {
 }
 
 export async function registerPublicShares(app, { db, c, authorized }) {
-  db.exec(`CREATE TABLE IF NOT EXISTS public_shares(
-    id TEXT PRIMARY KEY,token_hash TEXT UNIQUE NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('animal','photo')),
+  const schema = `CREATE TABLE IF NOT EXISTS public_shares(
+    id TEXT PRIMARY KEY,token_hash TEXT UNIQUE NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('animal','photo','collection')),
     target_id TEXT NOT NULL,created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    created_at TEXT NOT NULL,expires_at TEXT NOT NULL,revoked_at TEXT);
+    created_at TEXT NOT NULL,expires_at TEXT NOT NULL,revoked_at TEXT);`;
+  const existing = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='public_shares'")
+    .get();
+  // SQLite cannot alter a CHECK constraint: rebuild the table, keeping links.
+  if (existing && !existing.sql.includes("'collection'"))
+    transaction(db, () =>
+      db.exec(`ALTER TABLE public_shares RENAME TO public_shares_v1;
+        ${schema}
+        INSERT INTO public_shares SELECT id,token_hash,kind,target_id,created_by,created_at,expires_at,revoked_at FROM public_shares_v1;
+        DROP TABLE public_shares_v1;`),
+    );
+  db.exec(`${schema}
     CREATE INDEX IF NOT EXISTS public_share_target ON public_shares(kind,target_id,created_at);`);
   const animal = (animalId) => {
     const row = db.prepare("SELECT * FROM animals WHERE id=?").get(animalId);
@@ -91,8 +106,41 @@ export async function registerPublicShares(app, { db, c, authorized }) {
       throw missing();
     return albumPhoto;
   };
+  // A collection link follows the album rule of photo links: only albums
+  // whose whole ancestry is public, and only its own visible images.
+  const collection = (collectionId) => {
+    const row = db
+      .prepare("SELECT * FROM collections WHERE id=?")
+      .get(collectionId);
+    if (!row || !publicAlbum(db, row.id)) throw missing();
+    return row;
+  };
+  const collectionPhotos = (collectionId) =>
+    db
+      .prepare(
+        `SELECT p.id AS id,p.caption AS caption,p.created_at AS created_at,NULL AS animal_id FROM album_photos p JOIN blobs b ON b.hash=p.hash WHERE p.collection_id=? AND p.deleted_at IS NULL AND b.mime LIKE 'image/%'
+        UNION ALL
+        SELECT p.id,p.caption,p.created_at,p.animal_id FROM collection_photos cp JOIN photos p ON p.id=cp.photo_id JOIN animals a ON a.id=p.animal_id WHERE cp.collection_id=? AND p.hidden=0 AND p.deleted_at IS NULL AND p.archived_at IS NULL AND a.archived_at IS NULL
+        ORDER BY created_at DESC,id LIMIT 120`,
+      )
+      .all(collectionId, collectionId)
+      .filter((p) => !p.animal_id || !isAnimalTrashed(db, p.animal_id));
+  const collectionPhoto = (photoId, collectionId) => {
+    collection(collectionId);
+    if (!collectionPhotos(collectionId).some((p) => p.id === photoId))
+      throw missing();
+    const row =
+      db.prepare("SELECT * FROM album_photos WHERE id=?").get(photoId) ||
+      db.prepare("SELECT * FROM photos WHERE id=?").get(photoId);
+    if (!row) throw missing();
+    return row;
+  };
   const target = (kind, targetId) =>
-    kind === "animal" ? animal(targetId) : photo(targetId);
+    kind === "animal"
+      ? animal(targetId)
+      : kind === "collection"
+        ? collection(targetId)
+        : photo(targetId);
   const find = (token) => {
     if (!/^[\w-]{43}$/.test(token)) throw missing();
     const row = db
@@ -105,6 +153,30 @@ export async function registerPublicShares(app, { db, c, authorized }) {
     return row;
   };
   const publicPath = (token) => `/s/${token}`;
+  const until = (share) =>
+    new Date(share.expires_at).toLocaleDateString("fr-FR", {
+      timeZone: "Europe/Paris",
+    });
+  function collectionPage(share, token) {
+    const album = collection(share.target_id),
+      base = publicPath(token),
+      refuge = settings(db).refugeName;
+    const items = collectionPhotos(album.id);
+    const gallery = items
+      .map((item, i) => {
+        const src = `${base}/photo/${item.id}`,
+          caption = item.caption || album.name;
+        return `<figure><a href="${escape(src)}" aria-label="Ouvrir la photo"><img src="${escape(src)}" alt="${escape(caption)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}></a>${item.caption ? `<figcaption>${escape(item.caption)}</figcaption>` : ""}<a class="download" href="${escape(src)}?download=1" download="photo.jpg">Télécharger la photo (JPG)</a></figure>`;
+      })
+      .join("");
+    const body = `<p class="app-entry"><a class="open-app" href="/#collections">Ouvrir AniPic</a></p><div class="tag">${escape(refuge)} · Collection partagée · ${items.length} photo${items.length > 1 ? "s" : ""}</div><h1>${escape(album.name)}</h1>${album.description ? `<p>${escape(album.description)}</p>` : ""}<div class="gallery uniform">${gallery || '<p class="notice">Aucune photo publique dans cette collection pour le moment.</p>'}</div><footer>Partagé par l’équipe du refuge · accessible sans compte ni code PIN jusqu’au ${escape(until(share))}. Ce lien peut être désactivé par l’équipe.</footer>`;
+    return page(
+      album.name,
+      body,
+      items[0] ? new URL(`${base}/photo/${items[0].id}`, c.origin).href : "",
+      new URL(base, c.origin).href,
+    );
+  }
   const list = (kind, targetId, user) =>
     db
       .prepare(
@@ -185,8 +257,12 @@ export async function registerPublicShares(app, { db, c, authorized }) {
   app.get("/s/:token", async (req, reply) => {
     headers(reply);
     try {
-      const share = find(req.params.token),
-        p = share.kind === "photo" ? photo(share.target_id) : null;
+      const share = find(req.params.token);
+      if (share.kind === "collection")
+        return reply
+          .type("text/html; charset=utf-8")
+          .send(collectionPage(share, req.params.token));
+      const p = share.kind === "photo" ? photo(share.target_id) : null;
       const a = p?.collection_id
           ? { name: p.album_name }
           : animal(p?.animal_id || share.target_id),
@@ -277,10 +353,10 @@ export async function registerPublicShares(app, { db, c, authorized }) {
         photoId = z.string().uuid().parse(req.params.id);
       if (share.kind === "photo" && share.target_id !== photoId)
         throw missing();
-      const p = photo(
-          photoId,
-          share.kind === "animal" ? share.target_id : null,
-        ),
+      const p =
+          share.kind === "collection"
+            ? collectionPhoto(photoId, share.target_id)
+            : photo(photoId, share.kind === "animal" ? share.target_id : null),
         cfg = settings(db);
       const file = await derivative(
         c,

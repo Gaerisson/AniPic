@@ -1,15 +1,39 @@
 import { useEffect, useState } from "react";
 import { UploadCloud, LoaderCircle, Video } from "lucide-react";
 import { bytes } from "./api.js";
+import { makeThumbnails, shrinkInBrowser } from "./upload-thumbs.js";
 export function UploadPreviews({ files = [], busy = false, progress = 0 }) {
   const [items, setItems] = useState([]);
   useEffect(() => {
-    const next = files.map((file) => ({
-      file,
-      url: URL.createObjectURL(file),
-    }));
-    setItems(next);
-    return () => next.forEach((i) => URL.revokeObjectURL(i.url));
+    const created = [],
+      signal = { aborted: false };
+    const track = (url) => {
+      if (url && signal.aborted) {
+        URL.revokeObjectURL(url);
+        return null;
+      }
+      if (url) created.push(url);
+      return url;
+    };
+    // Videos only load their metadata; photos get lightweight previews.
+    const videos = files.map((file) =>
+      file.type.startsWith("video/") ? track(URL.createObjectURL(file)) : null,
+    );
+    setItems(files.map((file, i) => ({ file, url: videos[i] })));
+    makeThumbnails(files, {
+      signal,
+      direct: (file) => track(URL.createObjectURL(file)),
+      shrink: async (file) => track(await shrinkInBrowser(file)),
+    }).then((thumbs) => {
+      if (!signal.aborted)
+        setItems(
+          files.map((file, i) => ({ file, url: videos[i] || thumbs[i] })),
+        );
+    });
+    return () => {
+      signal.aborted = true;
+      created.forEach((url) => URL.revokeObjectURL(url));
+    };
   }, [files]);
   if (!files.length) return null;
   return (
@@ -18,7 +42,11 @@ export function UploadPreviews({ files = [], busy = false, progress = 0 }) {
         {items.map(({ file, url }, i) => (
           <figure key={i}>
             {file.type.startsWith("image/") ? (
-              <img src={url} alt={file.name} />
+              url ? (
+                <img src={url} alt={file.name} decoding="async" />
+              ) : (
+                <span className="upload-preview-placeholder" aria-hidden="true" />
+              )
             ) : file.type.startsWith("video/") ? (
               <video src={url} muted preload="metadata" />
             ) : (

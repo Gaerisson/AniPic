@@ -58,7 +58,7 @@ test("public links require a permitted account, CSRF and same origin; PIN-only a
   for (const body of [
     { kind: "animal", targetId: "invalid" },
     { ...payload, token: "chosen-token" },
-    { kind: "collection", targetId: a },
+    { kind: "folder", targetId: a },
   ]) {
     assert.equal(
       (

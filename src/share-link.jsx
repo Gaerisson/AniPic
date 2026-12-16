@@ -13,7 +13,8 @@ export function ShareLink({ kind, targetId, notify, unavailable = false }) {
     [manual, setManual] = useState(false),
     [error, setError] = useState(""),
     [shareable, setShareable] = useState(false);
-  const label = kind === "animal" ? "fiche" : "photo";
+  const label =
+    { animal: "fiche", collection: "collection" }[kind] || "photo";
   const endpoint = `/shares?kind=${kind}&targetId=${encodeURIComponent(targetId)}`;
   useEffect(() => {
     let active = true;
@@ -76,7 +77,9 @@ export function ShareLink({ kind, targetId, notify, unavailable = false }) {
         onClick={copy}
         title={
           unavailable || !shareable
-            ? "Cet élément est privé, archivé ou indisponible. Seules les photos publiques peuvent être partagées."
+            ? kind === "collection"
+              ? "Rendez cet album public (ainsi que ses dossiers parents) pour pouvoir le partager."
+              : "Cet élément est privé, archivé ou indisponible. Seules les photos publiques peuvent être partagées."
             : "Toute personne disposant du lien pourra ouvrir cet élément pendant 30 jours, sans PIN ni compte."
         }
       >
@@ -87,6 +90,8 @@ export function ShareLink({ kind, targetId, notify, unavailable = false }) {
         <p>
           Tout détenteur du lien peut ouvrir cet élément sans PIN ni compte. Les
           liens expirent après 30 jours. Les photos privées sont exclues.
+          {kind === "collection" &&
+            " Les vidéos et les sous-albums ne sont pas inclus."}
         </p>
         {link && (
           <label className="public-share-manual">

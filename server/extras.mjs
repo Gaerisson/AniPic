@@ -106,7 +106,9 @@ export async function registerExtras(app, { db, c, authorized, job }) {
         "SELECT p.*,b.mime,b.width,b.height,b.size FROM photos p JOIN blobs b ON b.hash=p.hash WHERE p.id=?",
       )
       .get(UUID.parse(value));
-    if (!p || (p.hidden && !user)) throw fail("Photo introuvable.");
+    // Same rule as /media: deleted (or trashed-animal) photos stay team-only.
+    if (!p || ((p.hidden || p.deleted_at) && !user))
+      throw fail("Photo introuvable.");
     return p;
   };
   app.get(
