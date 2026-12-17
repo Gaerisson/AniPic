@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 3.18.9 — Légendes proposées par l’IA locale
+
+Un bouton **Suggérer une légende** demande une phrase à l’IA locale du refuge, à partir d’une version réduite de la photo et des informations publiques de l’animal. La suggestion se relit avant d’être enregistrée. Un modèle vision facultatif se règle dans Services du refuge. [Notes de version](RELEASE_v3.18.9.md).
+
 ## 3.18.8 — Publication d’album réservée
  les comptes admin et agent personnels peuvent rendre un album public ; le compte du réseau du refuge ne le peut pas. Rendre un album privé ou le renommer reste ouvert à tous ceux qui peuvent l’éditer. [Notes de version](RELEASE_v3.18.8.md).
 

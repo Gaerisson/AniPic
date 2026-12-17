@@ -1,7 +1,7 @@
 # HANDOFF
 - Date : 2026-12-17
 - Dernier assistant : Claude Code (Opus 5.5)
-- Branche : main | tag v3.18.7 publié (CI 50131760699 verte) ; 3.18.8 commitée en local
+- Branche : main | tag v3.18.8 publié (CI 50133479680 verte) ; 3.18.9 commitée en local
 - Clone de travail : `C:\Users\gaetan\Documents\Codex\2026-12-06\anipic` (les anciennes copies `2026-10-13\voi\outputs\anipic` et `work\publish313` sont périmées, non touchées)
 
 ## Objectif
@@ -51,8 +51,15 @@ Non testé : upload réel en prod, comportement du proxy au-delà de 30 Mo, stud
 - Audit 2026-12-17 : `/media/:id` anonyme refuse les photos archivées et celles d'un animal en corbeille. `npm audit fix` non majeur appliqué. glob/minimatch restent (via @fastify/static, chemins internes seulement).
 - Tests : `test/{sync-pending,private-collection-share,local-connectors}3187.test.mjs`, ajouts dans `download-visibility3186` et `features35`.
 
-## 3.18.8 (commit local, non poussée, pas de tag ; `npm test` 454/454, build OK)
+## 3.18.8 (publiée, tag v3.18.8 ; `npm test` 454/454, build OK)
 - Publication d'album réservée aux comptes admin/agent personnels, décision de l'utilisateur du 2026-12-17 : rendre public → 403 pour les autres et pour le compte réseau du refuge. Rendre privé ou renommer reste ouvert à qui peut éditer. Règle commune `server/publishers.mjs` (`canPublish`), utilisée aussi par le partage d'album privé. `/api/session` renvoie `user.canPublish` ; la case « Rendre cet album public » est désactivée avec une explication (`src/album-manager.jsx`). Test : `test/album-publish3188.test.mjs`.
+
+## 3.18.9 : légendes par IA locale (commit local, non poussée, pas de tag ; `npm test` 458/458, build OK)
+- `POST /api/captions/suggest` {kind: photo|album, id}, rôles admin/editor/agent/volunteer. Envoie un JPEG ≤ 768 px et les faits publics (ou le nom de l'album) à l'IA locale seulement, puis renvoie une suggestion sans rien enregistrer (`server/captions.mjs`, `cleanCaption` retire `<think>`, les guillemets et « Légende : »).
+- `teamText(..., { image })` : contenu multimodal OpenAI (`image_url` en data URL), réservé à `localai`. Modèle vision facultatif `localAiVisionModel` / `LOCAL_AI_VISION_MODEL`, sinon le modèle texte.
+- UI : bouton « Suggérer une légende » dans l'éditeur de légende des photos d'animal et des photos d'album privées (`src/caption-suggest.jsx`), visible seulement si l'IA locale est configurée ; champ « Modèle vision » dans Services du refuge.
+- Vérifié dans la démo avec un faux serveur OpenAI : le champ se remplit et un message demande de vérifier. Non testé avec un vrai modèle vision.
+- Tests : `test/captions3189.test.mjs`.
 
 ## Bugs connus / risques (restants)
 - Rate limit login/PIN partagé si `TRUST_PROXY=false` derrière un proxy (réglage de déploiement).
@@ -69,4 +76,4 @@ CI du tag au vert : application, Android, Docker et publication. Contrôles en p
 - Test instable préexistant : `inbox318`, « each retention pass removes at most two hundred photos ». Il échoue aussi en 3.18.2 (1 fois sur 10), surtout sous charge. Échec observé : `verifyArchive` lève « Sauvegarde incomplète. » avec un manifeste de 202 fichiers pour 201 entrées comptées. Piste : `parser.on("end")` résout avant la fin de la dernière entrée. Non reproduit sur 56 essais instrumentés, donc non corrigé. Sans danger : la purge est annulée puis refaite au passage suivant.
 
 ## Prochaine action
-Avec l'accord de l'utilisateur : `git push` puis tag `v3.18.8` (la CI publie l'image). Puis Portainer : `ghcr.io/gaerisson/anipic:3.18.8`. Décider avec lui de la règle M2 (qui peut rendre un album public). En prod, configurer GSpeech et l'IA locale dans API & connexions puis cliquer sur « Tester la connexion ».
+Avec l'accord de l'utilisateur : `git push` puis tag `v3.18.9` (la CI publie l'image). Portainer : `ghcr.io/gaerisson/anipic:3.18.8` est disponible dès maintenant. Décider avec lui de la règle M2 (qui peut rendre un album public). En prod, configurer GSpeech et l'IA locale dans API & connexions puis cliquer sur « Tester la connexion ».

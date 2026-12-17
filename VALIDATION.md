@@ -1,5 +1,11 @@
 # Vérifications — AniPic
 
+## V3.18.9 — Légendes par IA locale (17 décembre 2026)
+
+4 tests, vus en échec avant le code : refus clair sans IA locale configurée ; image réduite à 768 px en JPEG avec les faits publics, modèle vision utilisé, rien enregistré, lecteur refusé ; photo d’album avec le modèle texte par défaut et refus d’un identifiant d’un autre type ; nettoyage de la réponse (bloc `<think>`, guillemets, préfixe, coupe sur un mot). Vérifié aussi dans l’app de démo avec un faux serveur compatible OpenAI : le bouton remplit le champ et un message demande de vérifier. Non testé avec un vrai modèle vision.
+
+Suite complète : **458 tests réussis**, aucun échec. Build web réussi.
+
 ## V3.18.8 — Publication d’album réservée (17 décembre 2026)
 
 4 tests, vus en échec avant le code : éditeur et bénévole refusés, admin et agent acceptés ; rendre privé, renommer ou garder l’état public reste permis ; compte du réseau du refuge refusé ; la session indique `canPublish` à l’interface. Le partage d’album privé utilise la même règle, et ses tests passent toujours. Vérifié dans l’app de démo : la session admin renvoie `canPublish: true`. La case grisée pour un bénévole n’a pas été vue dans un navigateur.
