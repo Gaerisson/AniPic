@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 3.18.7 — Services du refuge, albums privés partageables et nouveaux thèmes
+ encadré explique comment partager un album, et un compte admin ou agent personnel peut partager un album privé (jamais le compte du réseau du refuge). Un écart SPA qui se résoudra à la prochaine synchronisation ne déclenche plus d’alerte. Une IA locale compatible OpenAI et le studio GSpeech se branchent dans API & connexions, pour l’assistant, la rédaction et la voix off. Ambre est complété, et deux thèmes arrivent : Forêt et Lin. Les photos archivées ou d’un animal en corbeille ne sont plus servies sans connexion. [Notes de version](RELEASE_v3.18.7.md).
+
 ## 3.18.6 — Partager une collection
 
 Un album public se partage maintenant par un lien de 30 jours, sans compte ni code PIN, que l’on peut désactiver. La page partagée affiche les photos visibles de l’album, avec téléchargement JPG. Les aperçus avant envoi sont de petites miniatures, ce qui ménage la mémoire des téléphones. Après audit, une photo supprimée n’est plus téléchargeable sans connexion, les exceptions du code d’accès ne couvrent plus que les routes exactes, et les dépendances sont mises à jour. [Notes de version](RELEASE_v3.18.6.md).
