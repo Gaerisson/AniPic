@@ -11,7 +11,7 @@ import { isAnimalTrashed } from "./trash.mjs";
 import { publicAlbum } from "./albums.mjs";
 
 const roles = ["admin", "editor", "agent", "volunteer"];
-const PRIVATE_SHARERS = ["admin", "agent"];
+import { canPublish } from "./publishers.mjs";
 const targetSchema = z
   .object({
     kind: z.enum(["animal", "photo", "collection"]),
@@ -110,18 +110,8 @@ export async function registerPublicShares(app, { db, c, authorized }) {
   // A collection link shows only the album's own visible images. Admins and
   // agents may share a private album; others only albums whose whole ancestry
   // is public. The creator's current role is re-checked on every view.
-  // The refuge network account (devices signed in by IP, without password)
-  // never shares a private album, even if it holds the agent role.
-  const privateSharer = (sharer) =>
-    !!sharer &&
-    PRIVATE_SHARERS.includes(sharer.role) &&
-    sharer.id !== settings(db).refugeAgentId &&
-    !(
-      sharer.token_hash &&
-      db
-        .prepare("SELECT 1 FROM ip_sessions WHERE token_hash=?")
-        .get(sharer.token_hash)
-    );
+  // Same rule as publishing an album (server/publishers.mjs).
+  const privateSharer = (sharer) => canPublish(db, sharer);
   const collection = (collectionId, sharer) => {
     const row = db
       .prepare("SELECT * FROM collections WHERE id=?")

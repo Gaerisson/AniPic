@@ -407,9 +407,16 @@ export function ManagedAlbumContent({
                 name="isPublic"
                 type="checkbox"
                 defaultChecked={!!album.is_public}
+                disabled={!album.is_public && !mayPublish(user)}
               />
               Rendre cet album public
             </label>
+            {!album.is_public && !mayPublish(user) && (
+              <small className="fineprint">
+                Seul un compte admin ou agent personnel peut rendre un album
+                public.
+              </small>
+            )}
             <Button>Enregistrer</Button>
           </form>
           <div className="album-move-row">
@@ -447,6 +454,10 @@ export function ManagedAlbumContent({
     </section>
   );
 }
+// The server decides (server/publishers.mjs); the role is a fallback when the
+// session came from the login response.
+const mayPublish = (user) =>
+  user?.canPublish ?? ["admin", "agent"].includes(user?.role);
 // Sharing an album: a link that opens its photos without account or PIN.
 // Admins and agents may share a private album; others need a public one.
 function AlbumSharePanel({ album, user, notify }) {
@@ -475,7 +486,7 @@ function AlbumSharePanel({ album, user, notify }) {
         <strong>Partager cet album</strong>
         <p>
           {!canShare
-            ? "Cet album est privé. Rendez-le public dans « Gérer l’album », ou demandez à un admin ou un agent, connecté avec son compte personnel, de créer le lien."
+            ? "Cet album est privé. Seul un admin ou un agent, connecté avec son compte personnel, peut le rendre public ou créer un lien."
             : album.effective_public
               ? "Créez un lien à envoyer : il ouvre les photos de l’album sans compte ni code, pendant 30 jours. Vous pouvez le désactiver à tout moment."
               : "Album privé : votre rôle permet quand même de créer un lien. Seules les personnes qui le reçoivent verront les photos, pendant 30 jours."}

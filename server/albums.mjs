@@ -4,6 +4,7 @@ import path from "node:path";
 import { id, now, audit, settings, transaction } from "./db.mjs";
 import { ingest, derivative } from "./storage.mjs";
 import { albumZip, exportPhoto } from "./exports.mjs";
+import { canPublish } from "./publishers.mjs";
 import { ingestAsset, rangeReply } from "./video.mjs";
 const UUID = z.string().uuid(),
   fail = (message, code = 404) =>
@@ -161,6 +162,11 @@ export async function registerAlbums(app, { db, c, authorized }) {
             parentId: UUID.nullable().optional(),
           })
           .parse(req.body);
+      if (v.isPublic && !row.is_public && !canPublish(db, req.user))
+        throw fail(
+          "Seul un compte admin ou agent personnel peut rendre un album public.",
+          403,
+        );
       if (v.parentId !== undefined) {
         let cursor = v.parentId,
           seen = new Set([row.id]);

@@ -1,3 +1,4 @@
+import { canPublish } from "./publishers.mjs";
 import { registerCanvas } from "./canvas.mjs";
 import { registerPublicShares } from "./public-shares.mjs";
 import {
@@ -342,7 +343,9 @@ export async function createApp(overrides = {}) {
     }
   });
   app.get("/api/session", async (req) => ({
-    user: publicSession(req.user),
+    user: req.user
+      ? { ...publicSession(req.user), canPublish: canPublish(db, req.user) }
+      : null,
     needsSetup: !db.prepare("SELECT id FROM users LIMIT 1").get(),
     demo: c.demo,
     gateRequired: siteGateRequired(db, req),
