@@ -1,7 +1,7 @@
 # HANDOFF
 - Date : 2026-12-17
 - Dernier assistant : Claude Code (Opus 5.5)
-- Branche : main | tag v3.18.6 publié (CI 49931760515 verte) ; travail 3.18.7 non commité
+- Branche : main | tag v3.18.7 publié (CI 50131760699 verte) ; 3.18.8 commitée en local
 - Clone de travail : `C:\Users\gaetan\Documents\Codex\2026-12-06\anipic` (les anciennes copies `2026-10-13\voi\outputs\anipic` et `work\publish313` sont périmées, non touchées)
 
 ## Objectif
@@ -43,7 +43,7 @@ Non testé : upload réel en prod, comportement du proxy au-delà de 30 Mo, stud
 - Sécurité (audit 2026-12-16) : téléchargement anonyme d'une photo supprimée refusé (`server/extras.mjs` findPhoto) ; exceptions du code PIN ancrées (`server/site-access.mjs`) ; `npm audit fix` sans changement majeur (le seul critique, cross-spawn, est corrigé).
 - Tests : `test/{collection-share,upload-thumbs,download-visibility,gate-anchor}3186.test.mjs` ; `public-shares.test.mjs` utilise maintenant un type inconnu (`folder`) pour le cas 400.
 
-## 3.18.7 (commit local, non poussée, pas de tag ; `npm test` 450/450, build OK)
+## 3.18.7 (poussée, tag v3.18.7 ; `npm test` 450/450, build OK)
 - Écart SPA qui se résoudra seul → état `pending`, plus d'alerte. Cas couverts : synchros programmées + archivage auto des absences, ou diagnostic plus récent que la prochaine synchro appliquera (`server/source-health.mjs`, `src/source-sync-alert.jsx`).
 - Partage d'album : panneau « Partager cet album » explicite. Album privé partageable par un compte admin/agent personnel. Jamais par le compte réseau du refuge (`refugeAgentId`) ni par une session IP. Le rôle du créateur est revérifié à chaque vue (`server/public-shares.mjs`, `src/album-manager.jsx`).
 - Services du refuge (Administration › API & connexions, admin seul) : IA locale compatible OpenAI (fournisseur `localai` pour l'assistant, le chatbot, la voix off et l'atelier de rédaction) et GSpeech (`POST {url}/v1/presets/{id}/speech`, moteur de voix off). Clés dans `.localai-key` / `.gspeech-key` (mode 600, jamais renvoyées). Variables : `LOCAL_AI_URL`, `LOCAL_AI_MODEL`, `LOCAL_AI_API_KEY`, `GSPEECH_URL`, `GSPEECH_PRESET_ID`, `GSPEECH_API_KEY` (`server/local-connectors.mjs`, `src/local-connectors.jsx`).
@@ -51,10 +51,13 @@ Non testé : upload réel en prod, comportement du proxy au-delà de 30 Mo, stud
 - Audit 2026-12-17 : `/media/:id` anonyme refuse les photos archivées et celles d'un animal en corbeille. `npm audit fix` non majeur appliqué. glob/minimatch restent (via @fastify/static, chemins internes seulement).
 - Tests : `test/{sync-pending,private-collection-share,local-connectors}3187.test.mjs`, ajouts dans `download-visibility3186` et `features35`.
 
+## 3.18.8 (commit local, non poussée, pas de tag ; `npm test` 454/454, build OK)
+- Publication d'album réservée aux comptes admin/agent personnels, décision de l'utilisateur du 2026-12-17 : rendre public → 403 pour les autres et pour le compte réseau du refuge. Rendre privé ou renommer reste ouvert à qui peut éditer. Règle commune `server/publishers.mjs` (`canPublish`), utilisée aussi par le partage d'album privé. `/api/session` renvoie `user.canPublish` ; la case « Rendre cet album public » est désactivée avec une explication (`src/album-manager.jsx`). Test : `test/album-publish3188.test.mjs`.
+
 ## Bugs connus / risques (restants)
 - Rate limit login/PIN partagé si `TRUST_PROXY=false` derrière un proxy (réglage de déploiement).
 - Audit restant : `tar` 7.5.x toujours signalé (ne lit que nos propres archives) ; Remotion (zod, ws, semver) à mettre à jour seulement par une montée de version majeure ; `cheerio` 0.22 (moderate).
-- Choix à confirmer avec l'utilisateur : liens d'animal et de photo valides pour un animal archivé, alors que les collections l'excluent ; tout éditeur/agent/bénévole (y compris le compte réseau du refuge) peut rendre un album public puis le partager (audit M2, `server/albums.mjs` PATCH) ; studio photo (`edit-source`/`edits`) réservé à admin+volunteer depuis la V3.2 ; écrans TV anonymes qui peuvent remplir les 100 places (déni de service, faible).
+- Choix à confirmer avec l'utilisateur : liens d'animal et de photo valides pour un animal archivé, alors que les collections l'excluent ;  studio photo (`edit-source`/`edits`) réservé à admin+volunteer depuis la V3.2 ; écrans TV anonymes qui peuvent remplir les 100 places (déni de service, faible).
 - Mémoire : files d'attente sharp séparées, donc plusieurs gros décodages simultanés restent possibles.
 - Test instable préexistant `inbox318` (voir plus bas).
 
@@ -66,4 +69,4 @@ CI du tag au vert : application, Android, Docker et publication. Contrôles en p
 - Test instable préexistant : `inbox318`, « each retention pass removes at most two hundred photos ». Il échoue aussi en 3.18.2 (1 fois sur 10), surtout sous charge. Échec observé : `verifyArchive` lève « Sauvegarde incomplète. » avec un manifeste de 202 fichiers pour 201 entrées comptées. Piste : `parser.on("end")` résout avant la fin de la dernière entrée. Non reproduit sur 56 essais instrumentés, donc non corrigé. Sans danger : la purge est annulée puis refaite au passage suivant.
 
 ## Prochaine action
-Avec l'accord de l'utilisateur : `git push` puis tag `v3.18.7` (la CI publie l'image). Puis Portainer : `ghcr.io/gaerisson/anipic:3.18.7`. Décider avec lui de la règle M2 (qui peut rendre un album public). En prod, configurer GSpeech et l'IA locale dans API & connexions puis cliquer sur « Tester la connexion ».
+Avec l'accord de l'utilisateur : `git push` puis tag `v3.18.8` (la CI publie l'image). Puis Portainer : `ghcr.io/gaerisson/anipic:3.18.8`. Décider avec lui de la règle M2 (qui peut rendre un album public). En prod, configurer GSpeech et l'IA locale dans API & connexions puis cliquer sur « Tester la connexion ».
