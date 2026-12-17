@@ -13,6 +13,11 @@ const blocks = {
     fields: [
       ["url", "Adresse du serveur", "http://192.168.0.63:11434/v1"],
       ["model", "Modèle", "qwen3:8b"],
+      [
+        "visionModel",
+        "Modèle vision · légendes (facultatif)",
+        "qwen2.5vl:7b",
+      ],
     ],
     keyLabel: "Clé API (facultative)",
   },

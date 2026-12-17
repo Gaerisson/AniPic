@@ -283,6 +283,7 @@ export const defaults = {
   tokenharborModel: "",
   localAiUrl: "",
   localAiModel: "",
+  localAiVisionModel: "",
   gspeechUrl: "",
   gspeechPresetId: "",
 };

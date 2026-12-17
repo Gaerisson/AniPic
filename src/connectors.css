@@ -47,3 +47,9 @@
   outline: 2px solid var(--orange, #ce8058);
   outline-offset: 2px;
 }
+.caption-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

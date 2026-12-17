@@ -1,3 +1,4 @@
+import { CaptionSuggest } from "./caption-suggest.jsx";
 import { useState, useEffect, useRef } from "react";
 import { ShareLink } from "./share-link.jsx";
 import {
@@ -764,7 +765,12 @@ export function ManagedAlbumPhoto({
                   defaultValue={p.caption}
                 />
               </label>
-              <Button disabled={busy}>Enregistrer</Button>
+              <div className="caption-actions">
+                {p.mime?.startsWith("image/") && (
+                  <CaptionSuggest kind="album" id={p.id} notify={notify} />
+                )}
+                <Button disabled={busy}>Enregistrer</Button>
+              </div>
             </form>
           )}
           <div className="album-move-row">

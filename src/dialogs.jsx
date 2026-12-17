@@ -1,3 +1,4 @@
+import { CaptionSuggest } from "./caption-suggest.jsx";
 import { ActionMenu } from "./action-menu.jsx";
 import { sourceCleanupFeedback } from "./import-cleanup-notice.js";
 import { ShareLink } from "./share-link.jsx";
@@ -986,9 +987,12 @@ export function AnimalDetail({
                     placeholder="Un moment, une expression, une belle rencontre…"
                   />
                 </label>
-                <Button icon={Check} variant="secondary">
-                  Enregistrer la légende
-                </Button>
+                <div className="caption-actions">
+                  <CaptionSuggest kind="photo" id={photo.id} notify={notify} />
+                  <Button icon={Check} variant="secondary">
+                    Enregistrer la légende
+                  </Button>
+                </div>
               </form>
             </details>
           )}

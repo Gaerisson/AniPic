@@ -66,8 +66,11 @@ export function localAiConfig(c, db) {
   const s = settings(db);
   const url = serviceUrl(process.env.LOCAL_AI_URL || s.localAiUrl || "");
   const model = process.env.LOCAL_AI_MODEL || s.localAiModel || "";
+  // Captions need a model that reads images; by default the text model.
+  const visionModel =
+    process.env.LOCAL_AI_VISION_MODEL || s.localAiVisionModel || "";
   const key = process.env.LOCAL_AI_API_KEY || storedKey(c, "localAi");
-  return { url, model, key, configured: !!(url && model) };
+  return { url, model, visionModel, key, configured: !!(url && model) };
 }
 export function gspeechConfig(c, db) {
   const s = settings(db);
@@ -152,6 +155,7 @@ export async function registerLocalConnectors(app, { db, c, authorized }) {
       localAi: {
         url: ai.url || "",
         model: ai.model,
+        visionModel: ai.visionModel,
         hasKey: !!ai.key,
         configured: ai.configured,
         fromEnvironment: !!process.env.LOCAL_AI_URL,
@@ -174,6 +178,12 @@ export async function registerLocalConnectors(app, { db, c, authorized }) {
           .object({
             url: urlField,
             model: z.string().trim().max(150).regex(/^[\w.:/@-]*$/),
+            visionModel: z
+              .string()
+              .trim()
+              .max(150)
+              .regex(/^[\w.:/@-]*$/)
+              .default(""),
             apiKey: keyField,
             removeKey: z.boolean().default(false),
           })
@@ -211,6 +221,7 @@ export async function registerLocalConnectors(app, { db, c, authorized }) {
     if (v.localAi) {
       changes.localAiUrl = v.localAi.url;
       changes.localAiModel = v.localAi.model;
+      changes.localAiVisionModel = v.localAi.visionModel;
       if (v.localAi.apiKey || v.localAi.removeKey)
         writeKey(c, "localAi", v.localAi.removeKey ? "" : v.localAi.apiKey);
     }

@@ -40,12 +40,15 @@ export function aiConfiguration(c, db) {
     defaultVoice: audioConfig(c, db).voiceId || "",
   };
 }
-export async function teamText(c, db, provider, system, user) {
+// options.image: a data URL sent with the text (local AI only, for captions).
+export async function teamText(c, db, provider, system, user, options = {}) {
   const cfg = settings(db);
   let url,
     headers = { "Content-Type": "application/json" },
     body,
     timeout;
+  if (options.image && provider !== "localai")
+    throw fail("Seule l’IA locale reçoit des images.", 400);
   if (provider === "localai") {
     // Self-hosted, OpenAI-compatible: slower than a cloud model, so a longer
     // timeout. The address comes from the admin settings only.
@@ -56,12 +59,20 @@ export async function teamText(c, db, provider, system, user) {
     if (local.key) headers.Authorization = "Bearer " + local.key;
     timeout = 120000;
     body = {
-      model: local.model,
+      model: options.image ? local.visionModel || local.model : local.model,
       messages: [
         { role: "system", content: system },
-        { role: "user", content: user },
+        {
+          role: "user",
+          content: options.image
+            ? [
+                { type: "text", text: user },
+                { type: "image_url", image_url: { url: options.image } },
+              ]
+            : user,
+        },
       ],
-      max_tokens: 4096,
+      max_tokens: options.maxTokens || 4096,
       temperature: 0.35,
       stream: false,
     };
