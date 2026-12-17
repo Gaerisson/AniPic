@@ -199,7 +199,7 @@ html[data-theme] .priority-pill.low {
   color: var(--muted);
   background: var(--soft);
 }
-html[data-theme="sage"] .priority-pill.urgent {
+html:is([data-theme="sage"], [data-theme="linen"]) .priority-pill.urgent {
   color: #a23a31;
 }
 .photo-badge-stack {
@@ -235,7 +235,7 @@ html[data-theme] .photo-badge-stack .sos {
   background: #492b2bed;
   border-color: #9d5c5555;
 }
-html[data-theme="sage"] .photo-badge-stack .sos {
+html:is([data-theme="sage"], [data-theme="linen"]) .photo-badge-stack .sos {
   color: #9e382e;
   background: #fff0ebf0;
 }
@@ -587,13 +587,13 @@ html[data-glass="on"] :is(.main, .content) {
 .event-restored .feed-event-label {
   color: #92b5d7;
 }
-html[data-theme="sage"] .event-added .feed-event-label {
+html:is([data-theme="sage"], [data-theme="linen"]) .event-added .feed-event-label {
   color: var(--accent);
 }
-html[data-theme="sage"] .event-adopted .feed-event-label {
+html:is([data-theme="sage"], [data-theme="linen"]) .event-adopted .feed-event-label {
   color: #80549b;
 }
-html[data-theme="sage"] .event-restored .feed-event-label {
+html:is([data-theme="sage"], [data-theme="linen"]) .event-restored .feed-event-label {
   color: #477392;
 }
 .feed-entry-meta time {

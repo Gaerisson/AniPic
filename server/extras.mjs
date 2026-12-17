@@ -1,3 +1,4 @@
+import { registerLocalConnectors } from "./local-connectors.mjs";
 import {
   nameCatalogueService,
   localTakenNames,
@@ -72,6 +73,7 @@ export async function registerExtras(app, { db, c, authorized, job }) {
   await registerSourceMatches(app, { db, c, authorized });
   await registerGeoIP(app, { c, authorized });
   await registerAudioSettings(app, { db, c, authorized });
+  await registerLocalConnectors(app, { db, c, authorized });
   await registerHistory(app, { db, authorized });
   await registerPhotoCollaboration(app, { db, authorized });
   await registerCommunication(app, { db, c, authorized });

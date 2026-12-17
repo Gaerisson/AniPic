@@ -1,6 +1,7 @@
 import { sourceWasDeleted } from "./permanent-animal.mjs";
 import { settings } from "./db.mjs";
 import { readPresence } from "./source-presence.mjs";
+import { automaticAdoption } from "./source-adoption.mjs";
 export function sourceHealth(db, cfg = settings(db), clock = Date.now()) {
   if (!cfg.sourceMode || cfg.sourceMode === "disabled")
     return { state: "disabled" };
@@ -41,7 +42,7 @@ export function sourceHealth(db, cfg = settings(db), clock = Date.now()) {
     : rawExpected;
   const rows = db
     .prepare(
-      "SELECT id,name,source_id FROM animals WHERE source_scope=? AND archived_at IS NULL AND NOT EXISTS(SELECT 1 FROM settings s WHERE s.key='animalTrash:'||animals.id)",
+      "SELECT id,name,source_id,status FROM animals WHERE source_scope=? AND archived_at IS NULL AND NOT EXISTS(SELECT 1 FROM settings s WHERE s.key='animalTrash:'||animals.id)",
     )
     .all(scope);
   const locals = new Set(rows.map((a) => a.source_id));
@@ -73,12 +74,38 @@ export function sourceHealth(db, cfg = settings(db), clock = Date.now()) {
     (expected !== rows.length || missing.length > 0 || incoming.length > 0);
   const stale =
     at && clock - Date.parse(at) > (cfg.sourceStaleHours || 24) * 3600000;
+  // A gap that the scheduled syncs will close on their own is not an alert:
+  // either the next sync applies a newer diagnostic, or automatic archiving
+  // confirms the departures. Anything else needs a person.
+  const scheduled =
+    cfg.syncScheduleMode === "cron" ||
+    (cfg.syncScheduleMode !== "manual" && cfg.syncIntervalHours > 0);
+  // Only animals the absence pass can archive (see source.mjs) resolve, and
+  // an old inventory may mean the scheduled syncs have stopped.
+  const archivable = (a) =>
+    !["adopted", "deceased", "transferred"].includes(a.status) &&
+    !automaticAdoption(db, a.id);
+  const resolving =
+    !mismatch || !scheduled || stale
+      ? null
+      : useReport
+        ? "La prochaine synchronisation programmée appliquera ce relevé."
+        : incoming.length === 0 &&
+            missing.length > 0 &&
+            missing.every(archivable) &&
+            expected + missing.length === rows.length &&
+            cfg.archiveMissing
+          ? `${missing.length} fiche(s) seront archivées automatiquement après ${cfg.missingThreshold} confirmation(s) espacée(s) d’au moins ${cfg.sourceAbsenceIntervalHours} h.`
+          : null;
   return {
+    resolving,
     state:
       failure || testFailed
         ? "error"
         : mismatch
-          ? "mismatch"
+          ? resolving
+            ? "pending"
+            : "mismatch"
           : stale
             ? "stale"
             : reference

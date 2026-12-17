@@ -203,6 +203,8 @@ export default function AppOptions({ go, user, open, notify, ui = {} }) {
             <option value="night">Studio nuit</option>
             <option value="sage">Lumière</option>
             <option value="amber">Ambre SPA</option>
+            <option value="forest">Forêt</option>
+            <option value="linen">Lin</option>
           </select>
         </label>
         <label className="check">

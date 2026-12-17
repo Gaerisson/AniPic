@@ -22,7 +22,8 @@ export function SourceSyncAlert({ user, initial, onReview }) {
       window.removeEventListener("focus", refresh);
     };
   }, [user?.id, initial]);
-  if (!user || !health || ["ok", "disabled"].includes(health.state))
+  // "pending": the gap closes on its own at the next scheduled syncs.
+  if (!user || !health || ["ok", "disabled", "pending"].includes(health.state))
     return null;
   const mismatch = health.state === "mismatch";
   return (

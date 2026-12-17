@@ -57,7 +57,7 @@ export function AssistantChat({
       sending.current = false;
     }
   }
-  const configured = status?.gemini || status?.tokenharbor;
+  const configured = status?.gemini || status?.tokenharbor || status?.localai;
   return (
     <>
       <div className="chat-body" ref={body} aria-live="polite" aria-busy={busy}>
@@ -162,6 +162,9 @@ export function AssistantChat({
             {status?.gemini && <option value="gemini">Gemini</option>}
             {status?.tokenharbor && (
               <option value="tokenharbor">Token Harbor</option>
+            )}
+            {status?.localai && (
+              <option value="localai">IA locale · {status.localaiModel}</option>
             )}
           </select>
           <button

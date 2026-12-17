@@ -1112,20 +1112,20 @@ html[data-theme] .download-options select {
 .status-unknown {
   --status-color: #b4becb;
 }
-[data-theme="sage"] .status-available {
+:is([data-theme="sage"], [data-theme="linen"]) .status-available {
   --status-color: #236347;
 }
-[data-theme="sage"] .animal-status {
+:is([data-theme="sage"], [data-theme="linen"]) .animal-status {
   color: var(--status-ink-light, var(--status-color));
 }
-[data-theme="sage"] .status-reserved {
+:is([data-theme="sage"], [data-theme="linen"]) .status-reserved {
   --status-color: #825319;
 }
-[data-theme="sage"] .status-adopted {
+:is([data-theme="sage"], [data-theme="linen"]) .status-adopted {
   --status-color: #684296;
 }
-[data-theme="sage"] .status-source_missing,
-[data-theme="sage"] .status-unknown {
+:is([data-theme="sage"], [data-theme="linen"]) .status-source_missing,
+:is([data-theme="sage"], [data-theme="linen"]) .status-unknown {
   --status-color: #596474;
 }
 .status-key {

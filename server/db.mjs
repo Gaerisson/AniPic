@@ -281,6 +281,10 @@ export const defaults = {
   cardsPerPage: 24,
   geminiModel: "",
   tokenharborModel: "",
+  localAiUrl: "",
+  localAiModel: "",
+  gspeechUrl: "",
+  gspeechPresetId: "",
 };
 export function settings(db) {
   return {

@@ -46,7 +46,11 @@ export default function WritingStudio({ user, notify }) {
         .then(([d, h]) => {
           if (!live) return;
           setData(d);
-          if (!d.ai.tokenharbor) setForm((f) => ({ ...f, provider: "local" }));
+          if (!d.ai.tokenharbor)
+            setForm((f) => ({
+              ...f,
+              provider: d.ai.localai ? "localai" : "local",
+            }));
           setDrafts(h.drafts);
         })
         .catch((e) => live && setError(e.message));
@@ -450,9 +454,14 @@ export default function WritingStudio({ user, notify }) {
                           ? "Avec IA · Token Harbor"
                           : "Avec IA · non configurée"}
                       </option>
+                      {data.ai.localai && (
+                        <option value="localai">
+                          Avec IA locale · {data.ai.localaiModel}
+                        </option>
+                      )}
                     </select>
                   </label>
-                  {form.provider === "tokenharbor" && !reviewing && (
+                  {form.provider !== "local" && !reviewing && (
                     <label>
                       Style
                       <select
@@ -465,7 +474,7 @@ export default function WritingStudio({ user, notify }) {
                       </select>
                     </label>
                   )}
-                  {form.provider === "tokenharbor" && (
+                  {form.provider !== "local" && (
                     <p className="small-note">
                       En générant, vous envoyez ce texte et le nom de l’animal
                       au service IA configuré. Évitez les informations

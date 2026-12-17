@@ -51,6 +51,47 @@
   --shadow: #0009;
   color-scheme: dark;
 }
+/* Forêt: deep green night, mint accent, warm highlights. */
+[data-theme="forest"] {
+  --canvas: #0f1714;
+  --surface: #16211c;
+  --raised: #1d2a24;
+  --soft: #23332b;
+  --ink: #e9f1ec;
+  --muted: #9db3a7;
+  --border: #2b3d34;
+  --green: #7fcf9f;
+  --green-dark: #a8e3bf;
+  --accent: #7fcf9f;
+  --orange: #e8b26a;
+  --shadow: #0009;
+  color-scheme: dark;
+}
+/* Lin: warm paper, SPA green accent, terracotta highlights. */
+[data-theme="linen"] {
+  --canvas: #f6f1e9;
+  --surface: #fffdf9;
+  --raised: #fbf7f0;
+  --soft: #efe7da;
+  --ink: #2a2620;
+  --muted: #6f675b;
+  --border: #e2d8c8;
+  --green: #2f6b55;
+  --green-dark: #234f3f;
+  --accent: #2f6b55;
+  --orange: #b55f33;
+  --cream: var(--canvas);
+  --sage: var(--soft);
+  --shadow: #3a2a1614;
+  color-scheme: light;
+  background: var(--canvas);
+  color: var(--ink);
+}
+/* [data-scheme] raises specificity above the generic active-item rule below. */
+html[data-theme="forest"][data-scheme] .nav-item.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
 html[data-theme] body,
 html[data-theme] .app-shell,
 html[data-theme] .main,
@@ -178,7 +219,7 @@ html[data-theme] :is(.tag.sand, .priority-pill.urgent) {
   color: #ffa9a0;
   background: #813b362f;
 }
-html[data-theme="sage"] :is(.tag.sand, .priority-pill.urgent) {
+html:is([data-theme="sage"], [data-theme="linen"]) :is(.tag.sand, .priority-pill.urgent) {
   color: #9c392f;
 }
 html[data-theme]
@@ -215,7 +256,7 @@ html[data-theme] .button {
   border: 1px solid transparent;
   vertical-align: middle;
 }
-html[data-theme="sage"] .button {
+html:is([data-theme="sage"], [data-theme="linen"]) .button {
   color: white;
 }
 html[data-theme] .button > span {

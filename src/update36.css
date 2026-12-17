@@ -1,7 +1,7 @@
 /* Portals sit above a dark scrim, not the page canvas. Their reading surface
    must stay opaque at every glass setting, including nested dialogs. */
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"]) body .modal,
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])[data-glass="on"]
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"]) body .modal,
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])[data-glass="on"]
   body
   .modal {
   background: var(--surface);
@@ -12,12 +12,12 @@ html[data-theme]:is([data-theme="sage"], [data-theme="spa"])[data-glass="on"]
     inset 0 1px 0 #fff;
   backdrop-filter: none;
 }
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])
   body
   .modal-backdrop {
   background: #25212a66;
 }
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])
   body
   :is(
     .modal-title,
@@ -28,7 +28,7 @@ html[data-theme]:is([data-theme="sage"], [data-theme="spa"])
   ) {
   border-color: var(--border);
 }
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])
   body
   .modal
   :is(
@@ -42,13 +42,13 @@ html[data-theme]:is([data-theme="sage"], [data-theme="spa"])
   ) {
   color: var(--muted);
 }
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])
   body
   .modal
   :is(h2, h3, .detail-facts strong) {
   color: var(--ink);
 }
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])[data-glass="on"]
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])[data-glass="on"]
   body
   :is(.assistant-panel, .assistant-chat-panel, .site-gate .panel) {
   background: var(--surface);
@@ -56,7 +56,7 @@ html[data-theme]:is([data-theme="sage"], [data-theme="spa"])[data-glass="on"]
   border-color: var(--border);
 }
 /* Keep glass on page surfaces, with enough body to maintain text contrast. */
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])[data-glass="on"]
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])[data-glass="on"]
   body
   :is(
     .panel,
@@ -75,7 +75,7 @@ html[data-theme]:is([data-theme="sage"], [data-theme="spa"])[data-glass="on"]
   );
   border-color: var(--border);
 }
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])[data-glass="on"]
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])[data-glass="on"]
   body
   :is(
     .animal-card,
@@ -101,7 +101,7 @@ html[data-theme]:is([data-theme="sage"], [data-theme="spa"])[data-glass="on"]
     );
   border-color: var(--border);
 }
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])
   body
   :is(.modal, .assistant-panel)
   :is(
@@ -144,12 +144,12 @@ html[data-theme]:is([data-theme="sage"], [data-theme="spa"])
 .name-catalogue-status.has-error {
   border-color: #d79838;
 }
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])
   body
   :is(.collection-card h3, .source-origin-chip) {
   color: var(--accent-readable);
 }
-html[data-theme]:is([data-theme="sage"], [data-theme="spa"])
+html[data-theme]:is(:is([data-theme="sage"], [data-theme="linen"]), [data-theme="spa"])
   body
   .data-table
   td {

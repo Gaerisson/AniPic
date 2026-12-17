@@ -131,6 +131,8 @@ export function QuickAssistant({
         .then((s) => {
           setStatus(s);
           if (!s.gemini && s.tokenharbor) setProvider("tokenharbor");
+          else if (!s.gemini && !s.tokenharbor && s.localai)
+            setProvider("localai");
         })
         .catch(() => {});
   }, [opened, hidden, user?.id, mode]);
@@ -370,7 +372,8 @@ export function QuickAssistant({
                 <p>Aucun résultat. Essayez le nom de l’animal ou de l’outil.</p>
               )}
             </div>
-            {canEdit && (status?.gemini || status?.tokenharbor) && (
+            {canEdit &&
+              (status?.gemini || status?.tokenharbor || status?.localai) && (
               <form className="assistant-ai" onSubmit={ask}>
                 <div>
                   <Sparkles size={14} />
@@ -382,6 +385,11 @@ export function QuickAssistant({
                     {status.gemini && <option value="gemini">Gemini</option>}
                     {status.tokenharbor && (
                       <option value="tokenharbor">Token Harbor</option>
+                    )}
+                    {status.localai && (
+                      <option value="localai">
+                        IA locale · {status.localaiModel}
+                      </option>
                     )}
                   </select>
                   <button

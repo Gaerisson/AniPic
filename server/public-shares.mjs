@@ -11,6 +11,7 @@ import { isAnimalTrashed } from "./trash.mjs";
 import { publicAlbum } from "./albums.mjs";
 
 const roles = ["admin", "editor", "agent", "volunteer"];
+const PRIVATE_SHARERS = ["admin", "agent"];
 const targetSchema = z
   .object({
     kind: z.enum(["animal", "photo", "collection"]),
@@ -106,13 +107,27 @@ export async function registerPublicShares(app, { db, c, authorized }) {
       throw missing();
     return albumPhoto;
   };
-  // A collection link follows the album rule of photo links: only albums
-  // whose whole ancestry is public, and only its own visible images.
-  const collection = (collectionId) => {
+  // A collection link shows only the album's own visible images. Admins and
+  // agents may share a private album; others only albums whose whole ancestry
+  // is public. The creator's current role is re-checked on every view.
+  // The refuge network account (devices signed in by IP, without password)
+  // never shares a private album, even if it holds the agent role.
+  const privateSharer = (sharer) =>
+    !!sharer &&
+    PRIVATE_SHARERS.includes(sharer.role) &&
+    sharer.id !== settings(db).refugeAgentId &&
+    !(
+      sharer.token_hash &&
+      db
+        .prepare("SELECT 1 FROM ip_sessions WHERE token_hash=?")
+        .get(sharer.token_hash)
+    );
+  const collection = (collectionId, sharer) => {
     const row = db
       .prepare("SELECT * FROM collections WHERE id=?")
       .get(collectionId);
-    if (!row || !publicAlbum(db, row.id)) throw missing();
+    if (!row || (!privateSharer(sharer) && !publicAlbum(db, row.id)))
+      throw missing();
     return row;
   };
   const collectionPhotos = (collectionId) =>
@@ -125,8 +140,8 @@ export async function registerPublicShares(app, { db, c, authorized }) {
       )
       .all(collectionId, collectionId)
       .filter((p) => !p.animal_id || !isAnimalTrashed(db, p.animal_id));
-  const collectionPhoto = (photoId, collectionId) => {
-    collection(collectionId);
+  const collectionPhoto = (photoId, collectionId, sharer) => {
+    collection(collectionId, sharer);
     if (!collectionPhotos(collectionId).some((p) => p.id === photoId))
       throw missing();
     const row =
@@ -135,21 +150,22 @@ export async function registerPublicShares(app, { db, c, authorized }) {
     if (!row) throw missing();
     return row;
   };
-  const target = (kind, targetId) =>
+  const creator = (share) => ({ id: share.created_by, role: share.creator_role });
+  const target = (kind, targetId, sharer) =>
     kind === "animal"
       ? animal(targetId)
       : kind === "collection"
-        ? collection(targetId)
+        ? collection(targetId, sharer)
         : photo(targetId);
   const find = (token) => {
     if (!/^[\w-]{43}$/.test(token)) throw missing();
     const row = db
       .prepare(
-        "SELECT s.* FROM public_shares s JOIN users u ON u.id=s.created_by WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.active=1 AND u.role IN ('admin','editor','agent','volunteer')",
+        "SELECT s.*,u.role creator_role FROM public_shares s JOIN users u ON u.id=s.created_by WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.active=1 AND u.role IN ('admin','editor','agent','volunteer')",
       )
       .get(hashToken(token), now());
     if (!row) throw missing();
-    target(row.kind, row.target_id);
+    target(row.kind, row.target_id, creator(row));
     return row;
   };
   const publicPath = (token) => `/s/${token}`;
@@ -158,7 +174,7 @@ export async function registerPublicShares(app, { db, c, authorized }) {
       timeZone: "Europe/Paris",
     });
   function collectionPage(share, token) {
-    const album = collection(share.target_id),
+    const album = collection(share.target_id, creator(share)),
       base = publicPath(token),
       refuge = settings(db).refugeName;
     const items = collectionPhotos(album.id);
@@ -187,7 +203,7 @@ export async function registerPublicShares(app, { db, c, authorized }) {
     const v = targetSchema.parse(req.query);
     let shareable = true;
     try {
-      target(v.kind, v.targetId);
+      target(v.kind, v.targetId, req.user);
     } catch {
       shareable = false;
     }
@@ -201,7 +217,7 @@ export async function registerPublicShares(app, { db, c, authorized }) {
     },
     async (req) => {
       const v = targetSchema.parse(req.body);
-      target(v.kind, v.targetId);
+      target(v.kind, v.targetId, req.user);
       const count = db
         .prepare(
           "SELECT COUNT(*) n FROM public_shares WHERE kind=? AND target_id=? AND created_by=? AND revoked_at IS NULL AND expires_at>?",
@@ -355,7 +371,7 @@ export async function registerPublicShares(app, { db, c, authorized }) {
         throw missing();
       const p =
           share.kind === "collection"
-            ? collectionPhoto(photoId, share.target_id)
+            ? collectionPhoto(photoId, share.target_id, creator(share))
             : photo(photoId, share.kind === "animal" ? share.target_id : null),
         cfg = settings(db);
       const file = await derivative(

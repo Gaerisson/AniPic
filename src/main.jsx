@@ -12,7 +12,13 @@ import {
   reserveInterfaceRecovery,
 } from "../shared/asset-recovery.mjs";
 import { CreationNav } from "./creation-nav.jsx";
-import { browserTheme, rememberTheme } from "./theme-store.mjs";
+import {
+  browserTheme,
+  rememberTheme,
+  themeScheme,
+  themeCanvas,
+  themeAccent,
+} from "./theme-store.mjs";
 import {
   useMobileApp,
   MobileHome,
@@ -334,14 +340,36 @@ function App() {
   const [videoDraft, setVideoDraft] = useState(null);
   const [editorDraft, setEditorDraft] = useState(null);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme || "night";
+    const current = theme || "night";
+    document.documentElement.dataset.theme = current;
+    // Dark themes share the dark-scheme fixes of the stylesheets.
+    document.documentElement.dataset.scheme = themeScheme(current);
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute(
-        "content",
-        ["spa", "sage"].includes(theme) ? "#fff8f0" : "#121315",
-      );
+      ?.setAttribute("content", themeCanvas[current] || "#121315");
   }, [theme]);
+  // The admin accent wins once chosen; until then each theme keeps its own.
+  const accentSetting = overview?.interface?.accentColor;
+  useEffect(() => {
+    if (!accentSetting) return;
+    const d = document.documentElement,
+      color = themeAccent(theme || "night", accentSetting);
+    d.style.setProperty("--accent-custom", color);
+    d.style.setProperty("--accent", color);
+    const rgb = color
+      .slice(1)
+      .match(/../g)
+      .map((h) => parseInt(h, 16) / 255);
+    const linear = rgb.map((v) =>
+      v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+    );
+    const luminance =
+      linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+    d.style.setProperty(
+      "--accent-ink",
+      luminance > 0.179 ? "#000000" : "#ffffff",
+    );
+  }, [theme, accentSetting]);
   useEffect(() => {
     document.documentElement.dataset.motion = animations ? "on" : "off";
     localStorage.setItem("anipic-animations", String(animations));
@@ -712,21 +740,6 @@ function App() {
     d.style.setProperty("--motion-speed", String(prefs.motionSpeed / 100));
     d.dataset.cardFacts = prefs.showCardFacts ? "on" : "off";
     d.dataset.photoCounts = prefs.showPhotoCounts ? "on" : "off";
-    d.style.setProperty("--accent-custom", prefs.accentColor);
-    d.style.setProperty("--accent", prefs.accentColor);
-    const rgb = prefs.accentColor
-      .slice(1)
-      .match(/../g)
-      .map((h) => parseInt(h, 16) / 255);
-    const linear = rgb.map((v) =>
-      v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
-    );
-    const luminance =
-      linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
-    d.style.setProperty(
-      "--accent-ink",
-      luminance > 0.179 ? "#000000" : "#ffffff",
-    );
     d.dataset.density = prefs.compactUI ? "compact" : "comfortable";
     setTheme(
       browserTheme() ||
@@ -1093,6 +1106,8 @@ function App() {
                   <option value="spa">SPA · clair & verre</option>
                   <option value="night">Studio nuit</option>
                   <option value="amber">Ambre SPA</option>
+                  <option value="forest">Forêt</option>
+                  <option value="linen">Lin</option>
                 </select>
               </label>
               {session?.demo && (

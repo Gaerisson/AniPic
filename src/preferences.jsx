@@ -1,6 +1,7 @@
 import { ContentDefaults, WidgetSettings } from "./content-settings.jsx";
 import { SiteAccessSettings, GeoIPSettings } from "./site-access.jsx";
 import { AudioSettings } from "./audio-settings.jsx";
+import { LocalConnectors } from "./local-connectors.jsx";
 import { useState, useEffect } from "react";
 import { api } from "./api.js";
 import { Button, Spinner } from "./ui.jsx";
@@ -261,6 +262,8 @@ export function InterfaceSettings({
             >
               <option value="night">Studio nuit</option>
               <option value="amber">Ambre SPA</option>
+              <option value="forest">Forêt</option>
+              <option value="linen">Lin</option>
               <option value="sage">Lumière</option>
               <option value="spa">SPA · clair & verre</option>
             </select>
@@ -530,6 +533,7 @@ export function ApiSettings({ current, notify, reload }) {
       <SourceSettings values={v} change={change} notify={notify} />
       <CanvaConnection setup notify={notify} />
       <AudioSettings notify={notify} />
+      <LocalConnectors notify={notify} />
       <section className="panel">
         <h2>Rédaction IA</h2>
         {status ? (

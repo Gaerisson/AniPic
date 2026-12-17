@@ -90,17 +90,18 @@ async function sharedAlbum(t) {
   return { ...ctx, owner, albumId, child, visible, hidden, uploaded, other };
 }
 
-test("only a public collection can be shared, by a permitted account", async (t) => {
+test("a volunteer can share only a public collection; a viewer never", async (t) => {
   const { app, owner, albumId } = await sharedAlbum(t);
-  const viewer = await login(app, "viewer");
-  assert.equal((await share(app, owner.headers, albumId)).statusCode, 404);
+  const viewer = await login(app, "viewer"),
+    volunteer = await login(app, "volunteer");
+  assert.equal((await share(app, volunteer.headers, albumId)).statusCode, 404);
   await publish(app, owner.headers, albumId, true);
   assert.equal((await share(app, viewer.headers, albumId)).statusCode, 403);
-  const r = await share(app, owner.headers, albumId);
+  const r = await share(app, volunteer.headers, albumId);
   assert.equal(r.statusCode, 200, r.body);
   const listed = await app.inject({
     url: `/api/shares?kind=collection&targetId=${albumId}`,
-    headers: owner.headers,
+    headers: volunteer.headers,
   });
   assert.equal(listed.json().shareable, true);
   assert.equal(listed.json().items.length, 1);
@@ -108,9 +109,10 @@ test("only a public collection can be shared, by a permitted account", async (t)
 
 test("a collection link shows its visible photos without PIN, and nothing else", async (t) => {
   const s = await sharedAlbum(t);
+  const volunteer = await login(s.app, "volunteer");
   await publish(s.app, s.owner.headers, s.albumId, true);
   const url = new URL(
-    (await share(s.app, s.owner.headers, s.albumId)).json().url,
+    (await share(s.app, volunteer.headers, s.albumId)).json().url,
   ).pathname;
   saveSettings(s.db, { accessPinEnabled: true });
   const page = await s.app.inject({ url });
@@ -142,7 +144,7 @@ test("a collection link shows its visible photos without PIN, and nothing else",
     (await s.app.inject({ url: `${url}/source-photo` })).statusCode,
     404,
   );
-  // Making the collection private stops the link and its media.
+  // A volunteer's link stops when the collection becomes private.
   await publish(s.app, s.owner.headers, s.albumId, false);
   for (const u of [url, `${url}/photo/${s.visible.id}`])
     assert.equal((await s.app.inject({ url: u })).statusCode, 404);

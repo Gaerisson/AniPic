@@ -29,3 +29,37 @@ test("a deleted photo can no longer be downloaded anonymously", async (t) => {
     200,
   );
 });
+
+test("an archived photo or a trashed animal's photo is not served anonymously", async (t) => {
+  const { app, db, c } = await fixture(t);
+  const data = await sharp({
+    create: { width: 60, height: 40, channels: 3, background: "#448822" },
+  })
+    .jpeg()
+    .toBuffer();
+  const archived = await ingest(db, c, animal(db), Readable.from(data), "a.jpg", false);
+  db.prepare("UPDATE photos SET archived_at=? WHERE id=?").run(
+    new Date().toISOString(),
+    archived.id,
+  );
+  const trashedAnimal = animal(db, "Corbeille");
+  const other = await sharp({
+    create: { width: 60, height: 40, channels: 3, background: "#224488" },
+  })
+    .jpeg()
+    .toBuffer();
+  const trashed = await ingest(db, c, trashedAnimal, Readable.from(other), "t.jpg", false);
+  db.prepare("INSERT INTO settings(key,value) VALUES (?,?)").run(
+    "animalTrash:" + trashedAnimal,
+    JSON.stringify({ at: new Date().toISOString() }),
+  );
+  const admin = await login(app);
+  for (const p of [archived, trashed]) {
+    assert.equal((await app.inject({ url: `/media/${p.id}` })).statusCode, 404);
+    assert.equal(
+      (await app.inject({ url: `/media/${p.id}`, headers: admin.headers }))
+        .statusCode,
+      200,
+    );
+  }
+});

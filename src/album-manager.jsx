@@ -12,6 +12,7 @@ import {
   Video,
   Settings2,
   LoaderCircle,
+  Link2,
 } from "lucide-react";
 import { api, imageUrl, bytes, date, uploadWithProgress } from "./api.js";
 import { Button, Modal, Empty } from "./ui.jsx";
@@ -232,17 +233,6 @@ export function ManagedAlbumContent({
               </Button>
             </>
           )}
-          {user &&
-            ["admin", "editor", "agent", "volunteer"].includes(user.role) &&
-            !trash && (
-              <ShareLink
-                key={album.id + ":" + album.effective_public}
-                kind="collection"
-                targetId={album.id}
-                notify={notify}
-                unavailable={!album.effective_public}
-              />
-            )}
           {user && album.photos.length > 0 && (
             <a
               className="button secondary"
@@ -254,6 +244,11 @@ export function ManagedAlbumContent({
           )}
         </div>
       </header>
+      {user &&
+        ["admin", "editor", "agent", "volunteer"].includes(user.role) &&
+        !trash && (
+          <AlbumSharePanel album={album} user={user} notify={notify} />
+        )}
       <input
         ref={input}
         hidden
@@ -449,6 +444,50 @@ export function ManagedAlbumContent({
           </small>
         </details>
       )}
+    </section>
+  );
+}
+// Sharing an album: a link that opens its photos without account or PIN.
+// Admins and agents may share a private album; others need a public one.
+function AlbumSharePanel({ album, user, notify }) {
+  // The server decides (the refuge network account is an agent that may not
+  // share a private album); the role is only a first guess while it answers.
+  const [shareable, setShareable] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setShareable(null);
+    api(`/shares?kind=collection&targetId=${album.id}`)
+      .then((r) => live && setShareable(r.shareable))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [album.id, album.effective_public]);
+  const canShare =
+    shareable ??
+    (album.effective_public || ["admin", "agent"].includes(user.role));
+  return (
+    <section className="album-share-panel" aria-label="Partager cet album">
+      <span className="album-share-icon" aria-hidden="true">
+        <Link2 size={20} />
+      </span>
+      <div className="album-share-text">
+        <strong>Partager cet album</strong>
+        <p>
+          {!canShare
+            ? "Cet album est privé. Rendez-le public dans « Gérer l’album », ou demandez à un admin ou un agent, connecté avec son compte personnel, de créer le lien."
+            : album.effective_public
+              ? "Créez un lien à envoyer : il ouvre les photos de l’album sans compte ni code, pendant 30 jours. Vous pouvez le désactiver à tout moment."
+              : "Album privé : votre rôle permet quand même de créer un lien. Seules les personnes qui le reçoivent verront les photos, pendant 30 jours."}
+        </p>
+      </div>
+      <ShareLink
+        key={album.id + ":" + canShare}
+        kind="collection"
+        targetId={album.id}
+        notify={notify}
+        unavailable={!canShare}
+      />
     </section>
   );
 }

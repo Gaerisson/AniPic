@@ -116,7 +116,9 @@ const Settings = z.object({
   backupIntervalHours: z.number().int().min(0).max(168),
   backupKeep: z.number().int().min(1).max(30),
   backupRetentionDays: z.number().int().min(0).max(3650).default(0),
-  themeDefault: z.enum(["night", "amber", "sage", "spa"]).default("night"),
+  themeDefault: z
+    .enum(["night", "amber", "forest", "sage", "linen", "spa"])
+    .default("night"),
   accentColor: z
     .string()
     .regex(/^#[a-fA-F0-9]{6}$/)
@@ -1107,7 +1109,14 @@ export async function createApp(overrides = {}) {
         "SELECT p.*,b.mime,b.size,b.width,b.height FROM photos p JOIN blobs b ON b.hash=p.hash WHERE p.id=?",
       )
       .get(photoId);
-    if (!p || ((p.hidden || p.deleted_at) && !req.user))
+    if (
+      !p ||
+      ((p.hidden ||
+        p.deleted_at ||
+        p.archived_at ||
+        isAnimalTrashed(db, p.animal_id)) &&
+        !req.user)
+    )
       return reply.code(404).send({ error: "Photo introuvable." });
     const original = req.query.original === "1" || req.query.full === "1";
     const width = Number(req.query.w || 640);

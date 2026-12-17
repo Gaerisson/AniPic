@@ -488,3 +488,15 @@ test("group poster waits for every SPA picture without creating local originals"
   assert.equal(db.prepare("SELECT COUNT(*) n FROM photos").get().n, 0);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM blobs").get().n, 0);
 });
+
+test("new themes keep their own accent until the admin picks one", async () => {
+  const { themeAccent, themeScheme, themes } = await import(
+    "../src/theme-store.mjs"
+  );
+  assert.ok(themes.includes("forest") && themes.includes("linen"));
+  assert.equal(themeScheme("forest"), "dark");
+  assert.equal(themeScheme("linen"), "light");
+  assert.equal(themeAccent("forest", "#f4ab70"), "#7fcf9f");
+  assert.equal(themeAccent("forest", "#3366ff"), "#3366ff");
+  assert.equal(themeAccent("night", "#f4ab70"), "#f4ab70");
+});

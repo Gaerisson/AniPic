@@ -16,19 +16,19 @@
 .event-update {
   --event-color: var(--accent);
 }
-html:is([data-theme="spa"], [data-theme="sage"]) .event-arrival {
+html:is([data-theme="spa"], [data-theme="sage"], [data-theme="linen"]) .event-arrival {
   --event-color: #246b53;
 }
-html:is([data-theme="spa"], [data-theme="sage"]) .event-adoption {
+html:is([data-theme="spa"], [data-theme="sage"], [data-theme="linen"]) .event-adoption {
   --event-color: #a02d5c;
 }
-html:is([data-theme="spa"], [data-theme="sage"]) .event-pending {
+html:is([data-theme="spa"], [data-theme="sage"], [data-theme="linen"]) .event-pending {
   --event-color: #96520d;
 }
-html:is([data-theme="spa"], [data-theme="sage"]) .event-departure {
+html:is([data-theme="spa"], [data-theme="sage"], [data-theme="linen"]) .event-departure {
   --event-color: #586373;
 }
-html:is([data-theme="spa"], [data-theme="sage"]) .event-returned {
+html:is([data-theme="spa"], [data-theme="sage"], [data-theme="linen"]) .event-returned {
   --event-color: #315ba7;
 }
 .home-widget-list.refuge-mini-feed {

@@ -10,6 +10,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { api } from "./api.js";
+import "./connectors.css";
 import { Button } from "./ui.jsx";
 export function VoicePanel({
   film,
@@ -23,6 +24,7 @@ export function VoicePanel({
     [voices, setVoices] = useState([]),
     [voice, setVoice] = useState(""),
     [provider, setProvider] = useState("local"),
+    [engine, setEngine] = useState("mistral"),
     [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
     [audio, setAudio] = useState(null),
@@ -39,6 +41,7 @@ export function VoicePanel({
       .then((s) => {
         setStatus(s);
         setVoice(s.defaultVoice);
+        if (s.gspeech) setEngine("gspeech");
       })
       .catch((e) => setError(e.message));
     return () => {
@@ -86,7 +89,12 @@ export function VoicePanel({
     try {
       const result = await api("/video/narration/generate", {
         method: "POST",
-        body: { text, voiceId: voice, title: film.title.slice(0, 60) },
+        body: {
+          text,
+          engine,
+          ...(engine === "mistral" ? { voiceId: voice } : {}),
+          title: film.title.slice(0, 60),
+        },
       });
       setAudio(result);
       notify(
@@ -135,6 +143,11 @@ export function VoicePanel({
               {status?.tokenharbor && (
                 <option value="tokenharbor">Token Harbor</option>
               )}
+              {status?.localai && (
+                <option value="localai">
+                  IA locale · {status.localaiModel}
+                </option>
+              )}
             </select>
             <Button
               type="button"
@@ -169,16 +182,41 @@ export function VoicePanel({
           <h3>
             <span>2</span> Choisir et écouter une voix
           </h3>
-          <div className="voice-choice-actions">
-            <Button
-              type="button"
-              variant="secondary"
-              icon={RefreshCw}
-              disabled={!canEdit || !!busy || !status?.mistral}
-              onClick={list}
+          {status?.gspeech && (
+            <div
+              className="segmented voice-engine"
+              role="radiogroup"
+              aria-label="Moteur de voix"
             >
-              Voix françaises Mistral
-            </Button>
+              {[
+                ["gspeech", "GSpeech · serveur du refuge"],
+                ["mistral", "Mistral · en ligne"],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={engine === value}
+                  className={engine === value ? "active" : ""}
+                  onClick={() => setEngine(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="voice-choice-actions">
+            {engine === "mistral" && (
+              <Button
+                type="button"
+                variant="secondary"
+                icon={RefreshCw}
+                disabled={!canEdit || !!busy || !status?.mistral}
+                onClick={list}
+              >
+                Voix françaises Mistral
+              </Button>
+            )}
             {typeof speechSynthesis !== "undefined" && (
               <Button
                 type="button"
@@ -213,7 +251,13 @@ export function VoicePanel({
               </Button>
             )}
           </div>
-          {voices.length > 0 ? (
+          {engine === "gspeech" ? (
+            <p className="fineprint">
+              La voix, la langue et le format sont ceux du préréglage GSpeech
+              choisi par l’administration. Le texte reste sur le réseau du
+              refuge.
+            </p>
+          ) : voices.length > 0 ? (
             <select
               aria-label="Voix Mistral"
               value={voice}
@@ -236,7 +280,7 @@ export function VoicePanel({
               />
             </label>
           )}
-          {!status?.mistral && (
+          {engine === "mistral" && !status?.mistral && (
             <p className="fineprint">
               Mistral n’est pas encore connecté. Un administrateur peut le
               configurer dans API & connexions. L’aperçu de cet appareil n’est
@@ -254,19 +298,22 @@ export function VoicePanel({
             disabled={
               !canEdit ||
               !!busy ||
-              !status?.mistral ||
               !text.trim() ||
-              !voice ||
-              words > 300
+              words > 300 ||
+              (engine === "mistral" ? !status?.mistral || !voice : !status?.gspeech)
             }
             onClick={generate}
           >
             {busy === "generate"
               ? "Génération…"
-              : "Générer la voix avec Mistral"}
+              : engine === "gspeech"
+                ? "Générer la voix avec GSpeech"
+                : "Générer la voix avec Mistral"}
           </Button>
           <p className="fineprint">
-            Ce bouton envoie le texte à Mistral via votre compte API.
+            {engine === "gspeech"
+              ? "Le rendu se fait sur le serveur GSpeech du refuge : il peut prendre jusqu’à quelques minutes."
+              : "Ce bouton envoie le texte à Mistral via votre compte API."}
           </p>
           {words > 300 && (
             <p className="error-text">
@@ -286,7 +333,7 @@ export function VoicePanel({
               <a
                 className="text-link"
                 href={`/api/video/assets/${audio.id}/file`}
-                download="voix-off.mp3"
+                download="voix-off"
               >
                 Télécharger la voix
               </a>

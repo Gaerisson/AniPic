@@ -1,0 +1,49 @@
+.local-connectors .connector-block {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.local-connectors .connector-block:first-of-type {
+  border-top: 0;
+}
+.connection-status span.ok {
+  color: var(--green, #285548);
+  font-weight: 600;
+}
+.connector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.success-text {
+  color: var(--green, #285548);
+  font-size: 13px;
+}
+.voice-engine {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.voice-engine button {
+  border: 0;
+  border-radius: 9px;
+  padding: 7px 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.voice-engine button.active {
+  background: var(--green, #285548);
+  color: #fff;
+}
+.voice-engine button:focus-visible {
+  outline: 2px solid var(--orange, #ce8058);
+  outline-offset: 2px;
+}

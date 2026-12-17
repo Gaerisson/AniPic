@@ -83,7 +83,13 @@ export function ShareLink({ kind, targetId, notify, unavailable = false }) {
             : "Toute personne disposant du lien pourra ouvrir cet élément pendant 30 jours, sans PIN ni compte."
         }
       >
-        {copied ? "Lien copié" : `Copier le lien ${label}`}
+        {copied
+          ? "Lien copié"
+          : kind === "collection"
+            ? items.length
+              ? "Copier le lien"
+              : "Créer le lien de partage"
+            : `Copier le lien ${label}`}
       </Button>
       <ActionMenu label={`Liens ${label} (${items.length})`} busy={busy}>
         <strong>Partage public de la {label}</strong>

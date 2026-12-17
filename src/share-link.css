@@ -42,3 +42,37 @@
     justify-content: flex-start;
   }
 }
+.album-share-panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border, #7774);
+  border-radius: 14px;
+  background: var(--raised, transparent);
+}
+.album-share-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--orange, #ce8058) 16%, transparent);
+  color: var(--orange, #ce8058);
+}
+.album-share-text p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted, inherit);
+}
+@media (max-width: 720px) {
+  .album-share-panel {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .album-share-panel .public-share-control {
+    grid-column: 1 / -1;
+  }
+}

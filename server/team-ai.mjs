@@ -1,6 +1,11 @@
 import { requestAiText } from "./ai-response.mjs";
 import { assistantContext } from "./assistant-context.mjs";
 import { audioConfig } from "./audio-settings.mjs";
+import {
+  localAiConfig,
+  gspeechConfig,
+  gspeechSpeech,
+} from "./local-connectors.mjs";
 import { z } from "zod";
 import { Readable } from "node:stream";
 import { createHash } from "node:crypto";
@@ -27,6 +32,9 @@ export function aiConfiguration(c, db) {
     tokenharbor:
       !!(c.tokenharborApiKey || process.env.TOKENHARBOR_API_KEY) &&
       !!(cfg.tokenharborModel || process.env.TOKENHARBOR_MODEL),
+    localai: localAiConfig(c, db).configured,
+    localaiModel: localAiConfig(c, db).model || "",
+    gspeech: gspeechConfig(c, db).configured,
     mistral: !!audioConfig(c, db).key,
     ttsModel: audioConfig(c, db).ttsModel,
     defaultVoice: audioConfig(c, db).voiceId || "",
@@ -36,8 +44,28 @@ export async function teamText(c, db, provider, system, user) {
   const cfg = settings(db);
   let url,
     headers = { "Content-Type": "application/json" },
-    body;
-  if (provider === "gemini") {
+    body,
+    timeout;
+  if (provider === "localai") {
+    // Self-hosted, OpenAI-compatible: slower than a cloud model, so a longer
+    // timeout. The address comes from the admin settings only.
+    const local = localAiConfig(c, db);
+    if (!local.configured)
+      throw fail("Configurez l’IA locale dans API & connexions.", 409);
+    url = local.url + "/chat/completions";
+    if (local.key) headers.Authorization = "Bearer " + local.key;
+    timeout = 120000;
+    body = {
+      model: local.model,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+      max_tokens: 4096,
+      temperature: 0.35,
+      stream: false,
+    };
+  } else if (provider === "gemini") {
     const key = c.geminiApiKey || process.env.GEMINI_API_KEY;
     if (!key) throw fail("Clé Gemini absente.", 409);
     const model =
@@ -71,8 +99,10 @@ export async function teamText(c, db, provider, system, user) {
     url,
     headers,
     body,
-    provider,
+    provider: provider === "localai" ? "tokenharbor" : provider,
     maxLength: 8000,
+    // A slow self-hosted model: one retry at most (about 4 min in all).
+    ...(timeout ? { timeout, attempts: 2 } : {}),
   });
 }
 export async function registerTeamAI(app, { db, c, authorized }) {
@@ -90,7 +120,7 @@ export async function registerTeamAI(app, { db, c, authorized }) {
       const { query, provider, history } = z
         .object({
           query: z.string().trim().min(1).max(2000),
-          provider: z.enum(["gemini", "tokenharbor"]),
+          provider: z.enum(["gemini", "tokenharbor", "localai"]),
           history: z
             .array(
               z
@@ -126,7 +156,7 @@ export async function registerTeamAI(app, { db, c, authorized }) {
       const { query, provider } = z
         .object({
           query: z.string().trim().min(1).max(1000),
-          provider: z.enum(["gemini", "tokenharbor"]),
+          provider: z.enum(["gemini", "tokenharbor", "localai"]),
         })
         .parse(req.body);
       const words = query
@@ -157,7 +187,7 @@ export async function registerTeamAI(app, { db, c, authorized }) {
   );
   const draftInput = z.object({
     photoIds: z.array(z.string().uuid()).min(1).max(12),
-    provider: z.enum(["local", "gemini", "tokenharbor"]).default("local"),
+    provider: z.enum(["local", "gemini", "tokenharbor", "localai"]).default("local"),
   });
   app.post(
     "/api/video/narration/draft",
@@ -280,55 +310,75 @@ export async function registerTeamAI(app, { db, c, authorized }) {
             .min(2)
             .max(2000)
             .refine((v) => v.split(/\s+/).length <= 300, "300 mots maximum."),
-          voiceId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/),
+          engine: z.enum(["mistral", "gspeech"]).default("mistral"),
+          voiceId: z
+            .string()
+            .regex(/^[a-zA-Z0-9_-]{1,100}$/)
+            .optional(),
           title: z.string().trim().max(60).default("Voix off"),
         })
+        .refine((v) => v.engine === "gspeech" || v.voiceId, "Choisissez une voix.")
         .parse(req.body);
+      // GSpeech renders with the admin's preset; Mistral with the chosen
+      // voice. The Mistral fingerprint is unchanged so earlier renders stay
+      // cached.
+      const tts = gspeechConfig(c, db);
       const fingerprint = createHash("sha256")
           .update(
-            JSON.stringify([
-              req.user.id,
-              input.text,
-              input.voiceId,
-              audioConfig(c, db).ttsModel,
-            ]),
+            JSON.stringify(
+              input.engine === "gspeech"
+                ? [req.user.id, input.text, "gspeech", tts.url, tts.presetId]
+                : [
+                    req.user.id,
+                    input.text,
+                    input.voiceId,
+                    audioConfig(c, db).ttsModel,
+                  ],
+            ),
           )
           .digest("hex")
           .slice(0, 20),
-        filename = `${input.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_") || "Narration"}-voix-${fingerprint}.mp3`,
+        stem = `${input.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_") || "Narration"}-voix-${fingerprint}`,
         existing = db
           .prepare(
             "SELECT id,duration FROM video_assets WHERE filename LIKE ? AND created_by=? AND kind='audio'",
           )
-          .get("%" + fingerprint + ".mp3", req.user.id);
+          .get("%-voix-" + fingerprint + ".%", req.user.id);
       if (existing) return { ...existing, cached: true };
       if (speaking)
         throw fail("Une voix est déjà en cours de génération.", 429);
       speaking = true;
       try {
-        const data = await mistral(
-          "/v1/audio/speech",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              model: audioConfig(c, db).ttsModel,
-              input: input.text,
-              voice_id: input.voiceId,
-              response_format: "mp3",
-              stream: false,
-            }),
-          },
-          30 * 1024 ** 2,
-        );
-        if (
-          typeof data.audio_data !== "string" ||
-          data.audio_data.length > 28 * 1024 ** 2 ||
-          !/^[A-Za-z0-9+/]*={0,2}$/.test(data.audio_data)
-        )
-          throw fail("Audio Mistral invalide.");
-        const audio = Buffer.from(data.audio_data, "base64");
-        if (audio.length < 100) throw fail("Audio Mistral vide.");
+        let audio, ext;
+        if (input.engine === "gspeech")
+          ({ audio, ext } = await gspeechSpeech(c, db, input.text));
+        else {
+          const data = await mistral(
+            "/v1/audio/speech",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                model: audioConfig(c, db).ttsModel,
+                input: input.text,
+                voice_id: input.voiceId,
+                response_format: "mp3",
+                stream: false,
+              }),
+            },
+            30 * 1024 ** 2,
+          );
+          if (
+            typeof data.audio_data !== "string" ||
+            data.audio_data.length > 28 * 1024 ** 2 ||
+            !/^[A-Za-z0-9+/]*={0,2}$/.test(data.audio_data)
+          )
+            throw fail("Audio Mistral invalide.");
+          audio = Buffer.from(data.audio_data, "base64");
+          ext = "mp3";
+          if (audio.length < 100) throw fail("Audio Mistral vide.");
+        }
+        const filename = `${stem}.${ext}`;
         const asset = await ingestAsset(
           db,
           c,

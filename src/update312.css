@@ -378,7 +378,7 @@ html[data-theme] .google-auth-settings .check-line input {
   justify-self: start;
   margin: 0;
 }
-html[data-theme="night"]:not([data-glass="on"]) .clock-card,
+html[data-scheme="dark"]:not([data-glass="on"]) .clock-card,
 html[data-theme="amber"]:not([data-glass="on"]) .clock-card {
   background: var(--surface);
 }
@@ -457,7 +457,7 @@ html[data-theme] .clock-card {
   flex-direction: row;
   text-align: left;
 }
-html[data-theme="night"] .home-aside > .panel,
+html[data-scheme="dark"] .home-aside > .panel,
 html[data-theme="amber"] .home-aside > .panel {
   border-radius: 9px;
 }

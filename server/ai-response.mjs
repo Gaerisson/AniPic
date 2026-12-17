@@ -90,10 +90,11 @@ export async function requestAiText({
   provider,
   maxLength = 6000,
   timeout = 45000,
+  attempts = 3,
 }) {
   let input = structuredClone(body),
     emptyRetried = false;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     let response;
     try {
       response = await fetcher(url, {
@@ -121,7 +122,7 @@ export async function requestAiText({
       // Some reasoning models require the newer token-budget parameter.
       if (
         response.status === 400 &&
-        attempt < 2 &&
+        attempt < attempts - 1 &&
         input.max_tokens &&
         /max_completion_tokens/i.test(raw) &&
         /max_tokens/i.test(raw)
@@ -132,7 +133,7 @@ export async function requestAiText({
       }
       if (
         response.status === 400 &&
-        attempt < 2 &&
+        attempt < attempts - 1 &&
         input.temperature !== undefined &&
         /temperature/i.test(raw) &&
         /unsupported|not supported|does not support/i.test(raw)
@@ -159,7 +160,7 @@ export async function requestAiText({
     } catch (error) {
       if (
         !emptyRetried &&
-        attempt < 2 &&
+        attempt < attempts - 1 &&
         ["AI_EMPTY_RESPONSE", "AI_OUTPUT_TRUNCATED"].includes(error.code)
       ) {
         emptyRetried = true;
