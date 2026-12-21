@@ -5,8 +5,15 @@ import { Button } from "./ui.jsx";
 import { ActionMenu } from "./action-menu.jsx";
 import "./share-link.css";
 
-export function ShareLink({ kind, targetId, notify, unavailable = false }) {
-  const [items, setItems] = useState([]),
+export function ShareLink({
+  kind,
+  targetId,
+  notify,
+  unavailable = false,
+  childrenOption = false,
+}) {
+  const [withChildren, setWithChildren] = useState(false),
+    [items, setItems] = useState([]),
     [link, setLink] = useState(null),
     [busy, setBusy] = useState(false),
     [copied, setCopied] = useState(false),
@@ -40,11 +47,20 @@ export function ShareLink({ kind, targetId, notify, unavailable = false }) {
     setError("");
     try {
       const current = await api(endpoint);
+      const children = kind === "collection" && childrenOption && withChildren;
+      // Reuse the last link only if it matches the sub-album choice.
       let value = link;
-      if (!value || !current.items.some((item) => item.id === value.id)) {
+      if (
+        !value ||
+        !!value.include_children !== children ||
+        !current.items.some((item) => item.id === value.id)
+      ) {
         value = await api("/shares", {
           method: "POST",
-          body: { kind, targetId },
+          body:
+            kind === "collection"
+              ? { kind, targetId, includeChildren: children }
+              : { kind, targetId },
         });
         setLink(value);
         setItems([value, ...current.items]);
@@ -69,6 +85,17 @@ export function ShareLink({ kind, targetId, notify, unavailable = false }) {
   };
   return (
     <div className="public-share-control">
+      {kind === "collection" && childrenOption && (
+        <label className="public-share-children">
+          <input
+            type="checkbox"
+            checked={withChildren}
+            disabled={busy || unavailable || !shareable}
+            onChange={(e) => setWithChildren(e.target.checked)}
+          />
+          Inclure les sous-albums
+        </label>
+      )}
       <Button
         variant="secondary"
         icon={busy ? LoaderCircle : copied ? Check : Link2}
@@ -97,7 +124,7 @@ export function ShareLink({ kind, targetId, notify, unavailable = false }) {
           Tout détenteur du lien peut ouvrir cet élément sans PIN ni compte. Les
           liens expirent après 30 jours. Les photos privées sont exclues.
           {kind === "collection" &&
-            " Les vidéos et les sous-albums ne sont pas inclus."}
+            " Les vidéos ne sont pas incluses. Les sous-albums le sont si vous cochez « Inclure les sous-albums » avant de créer le lien. Les visiteurs téléchargent les photos en pleine qualité."}
         </p>
         {link && (
           <label className="public-share-manual">
@@ -130,6 +157,8 @@ export function ShareLink({ kind, targetId, notify, unavailable = false }) {
             <small>
               Créé le {new Date(item.created_at).toLocaleDateString("fr-FR")} ·
               expire le {new Date(item.expires_at).toLocaleDateString("fr-FR")}
+              {kind === "collection" &&
+                (item.include_children ? " · avec sous-albums" : " · album seul")}
             </small>
             <Button
               variant="quiet"

@@ -212,7 +212,7 @@ export async function directoryBytes(directory) {
 export async function sweepCache(c, limit, all = false) {
   const files = [];
   for (const e of await fs.readdir(c.cacheDir, { withFileTypes: true }))
-    if (e.isFile() && /^[a-f0-9]{64}-\d+-\d+\.webp$/.test(e.name)) {
+    if (e.isFile() && /^[a-f0-9]{64}-(\d+-\d+\.webp|full\.jpg)$/.test(e.name)) {
       const stat = await fs
         .stat(path.join(c.cacheDir, e.name))
         .catch(() => null);
@@ -230,6 +230,42 @@ export async function sweepCache(c, limit, all = false) {
   }
   return { bytes: total, removed };
 }
+// Full resolution JPEG for public downloads: upright, white behind
+// transparency, metadata (GPS, camera) stripped. Cached like derivatives.
+export async function fullJpeg(c, blob, limit) {
+  const name = `${blob.hash}-full.jpg`;
+  const target = path.join(c.cacheDir, name);
+  if (locks.has(name)) return locks.get(name);
+  const task = limited(async () => {
+    try {
+      await fs.access(target);
+      await fs.utimes(target, new Date(), new Date());
+      return target;
+    } catch {}
+    const tmp = path.join(c.cacheDir, `.full-${randomUUID()}`);
+    try {
+      await sharp(path.join(c.mediaDir, blob.hash), {
+        limitInputPixels: MAX_IMAGE_PIXELS,
+      })
+        .rotate()
+        .flatten({ background: "#ffffff" })
+        .jpeg({ quality: 90, mozjpeg: true })
+        .toFile(tmp);
+      await fs.rename(tmp, target);
+      await sweepCache(c, limit);
+      return target;
+    } finally {
+      await fs.unlink(tmp).catch(() => {});
+    }
+  });
+  locks.set(name, task);
+  try {
+    return await task;
+  } finally {
+    locks.delete(name);
+  }
+}
+
 export async function derivative(c, blob, width, quality, limit) {
   const name = `${blob.hash}-${width}-${quality}.webp`;
   const target = path.join(c.cacheDir, name);

@@ -4,7 +4,7 @@ import { z } from "zod";
 import sharp from "sharp";
 import { id, now, audit, settings, transaction } from "./db.mjs";
 import { hashToken } from "./auth.mjs";
-import { derivative } from "./storage.mjs";
+import { derivative, fullJpeg } from "./storage.mjs";
 import { sourcePhotoBuffer } from "./source-photo.mjs";
 import { publicAnimalMetadata } from "./animal-facts.mjs";
 import { isAnimalTrashed } from "./trash.mjs";
@@ -18,6 +18,10 @@ const targetSchema = z
     targetId: z.string().uuid(),
   })
   .strict();
+const createSchema = targetSchema.extend({
+  includeChildren: z.boolean().default(false),
+});
+const MAX_ALBUMS = 40;
 const escape = (value = "") =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -33,7 +37,7 @@ const missing = () =>
     ),
     { statusCode: 404 },
   );
-const css = `:root{color-scheme:light;font-family:system-ui,sans-serif;color:#24231f;background:#f6f3ed}*{box-sizing:border-box}body{margin:0}main{max-width:1020px;margin:auto;padding:28px 20px 48px}.brand{font-size:24px;font-weight:850;margin-bottom:32px}.brand span{color:#b7521b}.app-entry{margin:0 0 28px}.open-app{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:11px 18px;border-radius:999px;background:#a94e1c;color:white;font-size:15px;font-weight:700;text-decoration:none}.open-app:hover{background:#873d15}.open-app:focus-visible{outline:3px solid #24231f;outline-offset:4px}.tag{font-size:13px;color:#6b533e;letter-spacing:.03em}h1{font-size:clamp(30px,6vw,54px);line-height:1.1;margin:12px 0 20px}h1:after{content:'.';color:#bd5d25}p{line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}.facts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}.facts span{border:1px solid #ddd3c4;border-radius:20px;padding:8px 14px;font-size:14px}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;margin:28px 0}figure{margin:0;padding:12px;background:white;border-radius:20px;box-shadow:0 8px 30px #3021120c}figure:first-child{grid-column:1/-1}.gallery.uniform figure:first-child{grid-column:auto}.gallery.uniform img{aspect-ratio:4/3;object-fit:cover;max-height:none}img{display:block;width:100%;max-height:72vh;object-fit:contain;border-radius:12px;background:#f2eee8}figcaption{padding:12px 4px 2px;line-height:1.5;overflow-wrap:anywhere}a{color:#914317;text-underline-offset:3px}.download{display:inline-block;margin:12px 4px 4px}footer{margin-top:36px;border-top:1px solid #ddd3c4;padding-top:18px;color:#756c62;font-size:13px}.notice{background:white;border-radius:20px;padding:24px}@media(max-width:440px){main{padding:20px 16px}.brand{margin-bottom:24px}}`;
+const css = `:root{color-scheme:light;font-family:system-ui,sans-serif;color:#24231f;background:#f6f3ed}*{box-sizing:border-box}body{margin:0}main{max-width:1020px;margin:auto;padding:28px 20px 48px}.brand{font-size:24px;font-weight:850;margin-bottom:32px}.brand span{color:#b7521b}.app-entry{margin:0 0 28px}.open-app{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:11px 18px;border-radius:999px;background:#a94e1c;color:white;font-size:15px;font-weight:700;text-decoration:none}.open-app:hover{background:#873d15}.open-app:focus-visible{outline:3px solid #24231f;outline-offset:4px}.tag{font-size:13px;color:#6b533e;letter-spacing:.03em}h1{font-size:clamp(30px,6vw,54px);line-height:1.1;margin:12px 0 20px}h1:after{content:'.';color:#bd5d25}p{line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}.facts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}.facts span{border:1px solid #ddd3c4;border-radius:20px;padding:8px 14px;font-size:14px}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;margin:28px 0}figure{margin:0;padding:12px;background:white;border-radius:20px;box-shadow:0 8px 30px #3021120c}figure:first-child{grid-column:1/-1}.gallery.uniform figure:first-child{grid-column:auto}.gallery.uniform img{aspect-ratio:4/3;object-fit:cover;max-height:none}img{display:block;width:100%;max-height:72vh;object-fit:contain;border-radius:12px;background:#f2eee8}figcaption{padding:12px 4px 2px;line-height:1.5;overflow-wrap:anywhere}a{color:#914317;text-underline-offset:3px}.download{display:inline-block;margin:12px 4px 4px}footer{margin-top:36px;border-top:1px solid #ddd3c4;padding-top:18px;color:#756c62;font-size:13px}.notice{background:white;border-radius:20px;padding:24px}.hint{font-size:14px;color:#756c62;margin:0 0 18px}nav.albums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}nav.albums a{display:inline-flex;gap:8px;align-items:center;border:1px solid #ddd3c4;border-radius:999px;padding:8px 14px;background:white;color:#5b3a22;font-size:14px;font-weight:600;text-decoration:none}nav.albums a span{color:#8a7d70;font-weight:500}.gallery.grid{grid-template-columns:repeat(auto-fill,minmax(min(44%,210px),1fr));gap:12px;margin:14px 0 30px}.grid figure,.grid figure:first-child{grid-column:auto;padding:0;background:none;box-shadow:none;border-radius:16px}.grid .open-photo{display:block;overflow:hidden;border-radius:16px;background:#ece5da;box-shadow:0 6px 22px #3021121a}.grid .open-photo:focus-visible{outline:3px solid #a94e1c;outline-offset:3px}.grid img{aspect-ratio:1;object-fit:cover;max-height:none;border-radius:0;pointer-events:none;-webkit-touch-callout:none;user-select:none;-webkit-user-drag:none;transition:transform .3s}.grid .open-photo:hover img{transform:scale(1.04)}.grid figcaption{font-size:13px;color:#4d443b;padding:8px 4px 0}section.album{margin-top:34px;padding-top:26px;border-top:1px solid #e4dccf;scroll-margin-top:16px}section.album h2{font-size:clamp(22px,4vw,30px);margin:0}.meta{font-size:13px;color:#7a6f63;margin:4px 0 0}.viewer-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;color:#756c62}h1.small{font-size:clamp(22px,4vw,32px);margin:14px 0 16px}.full-link{display:block}img.full{width:auto;max-width:100%;max-height:68vh;margin:auto;border-radius:16px;box-shadow:0 10px 36px #30211224}.caption{text-align:center;margin:14px auto 0;max-width:720px}.viewer-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0 8px}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:10px 18px;border-radius:999px;border:1px solid #ddd3c4;background:white;color:#5b3a22;font-weight:650;text-decoration:none}.btn.primary{background:#a94e1c;border-color:#a94e1c;color:white}.btn.primary:hover{background:#873d15}.viewer-actions+.hint{text-align:center}@media(max-width:440px){main{padding:20px 16px}.brand{margin-bottom:24px}.viewer-actions .btn{flex:1 1 40%}.viewer-actions .download{order:3;flex-basis:100%}}`;
 
 function headers(reply) {
   return reply
@@ -81,6 +85,16 @@ export async function registerPublicShares(app, { db, c, authorized }) {
     );
   db.exec(`${schema}
     CREATE INDEX IF NOT EXISTS public_share_target ON public_shares(kind,target_id,created_at);`);
+  // A collection link may also show the sub-albums (chosen at creation).
+  if (
+    !db
+      .prepare("PRAGMA table_info(public_shares)")
+      .all()
+      .some((col) => col.name === "include_children")
+  )
+    db.exec(
+      "ALTER TABLE public_shares ADD COLUMN include_children INTEGER NOT NULL DEFAULT 0",
+    );
   const animal = (animalId) => {
     const row = db.prepare("SELECT * FROM animals WHERE id=?").get(animalId);
     if (!row || isAnimalTrashed(db, row.id)) throw missing();
@@ -130,17 +144,58 @@ export async function registerPublicShares(app, { db, c, authorized }) {
       )
       .all(collectionId, collectionId)
       .filter((p) => !p.animal_id || !isAnimalTrashed(db, p.animal_id));
-  const collectionPhoto = (photoId, collectionId, sharer) => {
-    collection(collectionId, sharer);
-    if (!collectionPhotos(collectionId).some((p) => p.id === photoId))
-      throw missing();
+  const creator = (share) => ({ id: share.created_by, role: share.creator_role });
+  // The album, then (if the link includes them) its sub-albums depth first,
+  // by name. Same visibility rule as the album, re-checked on every view.
+  const shareAlbums = (share) => {
+    const sharer = creator(share),
+      root = collection(share.target_id, sharer);
+    const out = [{ album: root, path: [], photos: collectionPhotos(root.id) }];
+    if (!share.include_children) return out;
+    const children = db.prepare("SELECT * FROM collections WHERE parent_id=?");
+    const seen = new Set([root.id]);
+    const walk = (parentId, trail, depth) => {
+      if (depth > 12) return;
+      const rows = children
+        .all(parentId)
+        .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+      for (const row of rows) {
+        if (seen.has(row.id) || out.length >= MAX_ALBUMS) continue;
+        seen.add(row.id);
+        if (!privateSharer(sharer) && !publicAlbum(db, row.id)) continue;
+        out.push({ album: row, path: trail, photos: collectionPhotos(row.id) });
+        walk(row.id, [...trail, row.name], depth + 1);
+      }
+    };
+    walk(root.id, [], 1);
+    return out;
+  };
+  // Every photo a link opens, in page order (for the viewer's neighbours).
+  const sharePhotos = (share) => {
+    if (share.kind === "collection")
+      return shareAlbums(share).flatMap((section) =>
+        section.photos.map((p) => ({ ...p, album: section.album.name })),
+      );
+    if (share.kind === "photo") {
+      const p = photo(share.target_id);
+      return [{ id: p.id, caption: p.caption, album: p.album_name }];
+    }
+    const a = animal(share.target_id);
+    return db
+      .prepare(
+        "SELECT id,caption FROM photos WHERE animal_id=? AND hidden=0 AND deleted_at IS NULL AND archived_at IS NULL ORDER BY id=? DESC,created_at DESC LIMIT 60",
+      )
+      .all(a.id, a.cover_id || "")
+      .map((p) => ({ ...p, animal: a.name }));
+  };
+  const collectionPhoto = (photoId, share) => {
+    if (!sharePhotos(share).some((p) => p.id === photoId)) throw missing();
     const row =
       db.prepare("SELECT * FROM album_photos WHERE id=?").get(photoId) ||
       db.prepare("SELECT * FROM photos WHERE id=?").get(photoId);
     if (!row) throw missing();
     return row;
   };
-  const creator = (share) => ({ id: share.created_by, role: share.creator_role });
   const target = (kind, targetId, sharer) =>
     kind === "animal"
       ? animal(targetId)
@@ -163,30 +218,66 @@ export async function registerPublicShares(app, { db, c, authorized }) {
     new Date(share.expires_at).toLocaleDateString("fr-FR", {
       timeZone: "Europe/Paris",
     });
+  const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+  // Square thumbnails; the link opens the viewer in full resolution. The
+  // thumbnail itself ignores the pointer, so a right click or a long press
+  // offers the link (full photo), not a small copy of the image.
+  const grid = (base, photos, name, eager = 0) =>
+    `<div class="gallery grid">${photos
+      .map(
+        (item, i) =>
+          `<figure id="p-${escape(item.id)}"><a class="open-photo" href="${escape(`${base}/v/${item.id}`)}" aria-label="${escape(`Afficher en grand : ${item.caption || name}`)}"><img src="${escape(`${base}/photo/${item.id}?size=grid`)}" alt="${escape(item.caption || name)}" draggable="false" ${i < eager ? "" : 'loading="lazy"'}></a>${item.caption ? `<figcaption>${escape(item.caption)}</figcaption>` : ""}</figure>`,
+      )
+      .join("")}</div>`;
   function collectionPage(share, token) {
-    const album = collection(share.target_id, creator(share)),
+    const sections = shareAlbums(share),
+      album = sections[0].album,
       base = publicPath(token),
       refuge = settings(db).refugeName;
-    const items = collectionPhotos(album.id);
-    const gallery = items
-      .map((item, i) => {
-        const src = `${base}/photo/${item.id}`,
-          caption = item.caption || album.name;
-        return `<figure><a href="${escape(src)}" aria-label="Ouvrir la photo"><img src="${escape(src)}" alt="${escape(caption)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}></a>${item.caption ? `<figcaption>${escape(item.caption)}</figcaption>` : ""}<a class="download" href="${escape(src)}?download=1" download="photo.jpg">Télécharger la photo (JPG)</a></figure>`;
-      })
+    const subs = sections.slice(1).filter((s) => s.photos.length),
+      total = sections.reduce((n, s) => n + s.photos.length, 0),
+      first = sections.find((s) => s.photos.length)?.photos[0];
+    const nav = subs.length
+      ? `<nav class="albums" aria-label="Albums de la collection">${subs
+          .map(
+            (s) =>
+              `<a href="#a-${escape(s.album.id)}">${escape(s.album.name)}<span>${s.photos.length}</span></a>`,
+          )
+          .join("")}</nav>`
+      : "";
+    const own = sections[0].photos.length
+      ? grid(base, sections[0].photos, album.name, 8)
+      : "";
+    const children = subs
+      .map(
+        (s) =>
+          `<section class="album" id="a-${escape(s.album.id)}"><h2>${escape(s.album.name)}</h2><p class="meta">${s.path.length ? `Dans ${escape(s.path.join(" › "))} · ` : ""}${plural(s.photos.length, "photo")}</p>${s.album.description ? `<p>${escape(s.album.description)}</p>` : ""}${grid(base, s.photos, s.album.name)}</section>`,
+      )
       .join("");
-    const body = `<p class="app-entry"><a class="open-app" href="/#collections">Ouvrir AniPic</a></p><div class="tag">${escape(refuge)} · Collection partagée · ${items.length} photo${items.length > 1 ? "s" : ""}</div><h1>${escape(album.name)}</h1>${album.description ? `<p>${escape(album.description)}</p>` : ""}<div class="gallery uniform">${gallery || '<p class="notice">Aucune photo publique dans cette collection pour le moment.</p>'}</div><footer>Partagé par l’équipe du refuge · accessible sans compte ni code PIN jusqu’au ${escape(until(share))}. Ce lien peut être désactivé par l’équipe.</footer>`;
+    const body = `<p class="app-entry"><a class="open-app" href="/#collections">Ouvrir AniPic</a></p><div class="tag">${escape(refuge)} · Collection partagée · ${plural(total, "photo")}${subs.length ? ` · ${plural(subs.length, "sous-album")}` : ""}</div><h1>${escape(album.name)}</h1>${album.description ? `<p>${escape(album.description)}</p>` : ""}${total ? '<p class="hint">Touchez une photo pour l’afficher en pleine qualité, puis l’enregistrer.</p>' : ""}${nav}${own}${children}${total ? "" : '<p class="notice">Aucune photo publique dans cette collection pour le moment.</p>'}<footer>Partagé par l’équipe du refuge · accessible sans compte ni code PIN jusqu’au ${escape(until(share))}. Ce lien peut être désactivé par l’équipe.</footer>`;
     return page(
       album.name,
       body,
-      items[0] ? new URL(`${base}/photo/${items[0].id}`, c.origin).href : "",
+      first ? new URL(`${base}/photo/${first.id}`, c.origin).href : "",
       new URL(base, c.origin).href,
     );
+  }
+  function viewerPage(share, token, photoId) {
+    const items = sharePhotos(share),
+      i = items.findIndex((p) => p.id === photoId);
+    if (i < 0) throw missing();
+    const item = items[i],
+      base = publicPath(token),
+      name = item.album || item.animal || "Photo",
+      total = items.length;
+    const at = (p) => `${base}/v/${p.id}`;
+    const body = `<div class="viewer-bar"><a class="back" href="${escape(`${base}#p-${item.id}`)}">← Retour ${share.kind === "collection" ? "à l’album" : "au partage"}</a><span>${i + 1} / ${total}</span></div><h1 class="small">${escape(name)}</h1><a class="full-link" href="${escape(`${base}/photo/${item.id}?size=full`)}"><img class="full" src="${escape(`${base}/photo/${item.id}?size=full`)}" alt="${escape(item.caption || name)}" fetchpriority="high"></a>${item.caption ? `<p class="caption">${escape(item.caption)}</p>` : ""}<div class="viewer-actions">${i > 0 ? `<a class="btn prev" href="${escape(at(items[i - 1]))}">← Précédente</a>` : ""}<a class="btn primary download" href="${escape(`${base}/photo/${item.id}?download=1`)}" download>Télécharger en pleine qualité (JPG)</a>${i < total - 1 ? `<a class="btn next" href="${escape(at(items[i + 1]))}">Suivante →</a>` : ""}</div><p class="hint">Un clic droit ou un appui long sur la photo l’enregistre aussi en pleine qualité.</p>`;
+    return page(name, body);
   }
   const list = (kind, targetId, user) =>
     db
       .prepare(
-        "SELECT id,created_at,expires_at FROM public_shares WHERE kind=? AND target_id=? AND revoked_at IS NULL AND expires_at>? AND (created_by=? OR ?='admin') ORDER BY created_at DESC LIMIT 100",
+        "SELECT id,created_at,expires_at,include_children FROM public_shares WHERE kind=? AND target_id=? AND revoked_at IS NULL AND expires_at>? AND (created_by=? OR ?='admin') ORDER BY created_at DESC LIMIT 100",
       )
       .all(kind, targetId, now(), user.id, user.role);
   app.get("/api/shares", { preHandler: authorized(roles) }, async (req) => {
@@ -206,7 +297,8 @@ export async function registerPublicShares(app, { db, c, authorized }) {
       config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
     },
     async (req) => {
-      const v = targetSchema.parse(req.body);
+      const v = createSchema.parse(req.body);
+      const includeChildren = v.kind === "collection" && v.includeChildren;
       target(v.kind, v.targetId, req.user);
       const count = db
         .prepare(
@@ -222,7 +314,9 @@ export async function registerPublicShares(app, { db, c, authorized }) {
         shareId = id(),
         createdAt = now(),
         expiresAt = new Date(Date.now() + 30 * 86400000).toISOString();
-      db.prepare("INSERT INTO public_shares VALUES (?,?,?,?,?,?,?,NULL)").run(
+      db.prepare(
+        "INSERT INTO public_shares(id,token_hash,kind,target_id,created_by,created_at,expires_at,include_children) VALUES (?,?,?,?,?,?,?,?)",
+      ).run(
         shareId,
         hashToken(token),
         v.kind,
@@ -230,13 +324,22 @@ export async function registerPublicShares(app, { db, c, authorized }) {
         req.user.id,
         createdAt,
         expiresAt,
+        includeChildren ? 1 : 0,
       );
-      audit(db, req.user, "public_share_created", { shareId, ...v, expiresAt });
+      audit(db, req.user, "public_share_created", {
+        shareId,
+        kind: v.kind,
+        targetId: v.targetId,
+        includeChildren,
+        expiresAt,
+      });
       return {
         id: shareId,
         url: new URL(publicPath(token), c.origin).href,
         created_at: createdAt,
         expires_at: expiresAt,
+        include_children: includeChildren ? 1 : 0,
+        includeChildren,
       };
     },
   );
@@ -284,6 +387,7 @@ export async function registerPublicShares(app, { db, c, authorized }) {
             .all(a.id, a.cover_id || "");
       const images = photos.map((item) => ({
         src: `${base}/photo/${item.id}`,
+        view: `${base}/v/${item.id}`,
         caption: item.caption || `Portrait de ${a.name}`,
       }));
       if (!images.length && metadata.thumbnail)
@@ -302,7 +406,7 @@ export async function registerPublicShares(app, { db, c, authorized }) {
       const gallery = images
         .map(
           (item, i) =>
-            `<figure><a href="${escape(item.src)}" aria-label="Ouvrir la photo de ${escape(a.name)}"><img src="${escape(item.src)}" alt="${escape(item.caption)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}></a><figcaption>${escape(item.caption)}</figcaption><a class="download" href="${escape(item.src)}?download=1" download="portrait.jpg">Télécharger la photo (JPG)</a></figure>`,
+            `<figure><a href="${escape(item.view || item.src)}" aria-label="Afficher en grand la photo de ${escape(a.name)}"><img src="${escape(item.src)}" alt="${escape(item.caption)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}></a><figcaption>${escape(item.caption)}</figcaption><a class="download" href="${escape(item.src)}?download=1" download="portrait.jpg">Télécharger la photo (JPG)</a></figure>`,
         )
         .join("");
       const source = (() => {
@@ -361,20 +465,45 @@ export async function registerPublicShares(app, { db, c, authorized }) {
         throw missing();
       const p =
           share.kind === "collection"
-            ? collectionPhoto(photoId, share.target_id, creator(share))
+            ? collectionPhoto(photoId, share)
             : photo(photoId, share.kind === "animal" ? share.target_id : null),
-        cfg = settings(db);
-      const file = await derivative(
-        c,
-        p,
-        1280,
-        cfg.thumbQuality,
-        cfg.cacheMB * 1024 ** 2,
-      );
-      const data = await fs.readFile(file);
-      return await sendPhoto(reply, data, req.query.download);
+        cfg = settings(db),
+        limit = cfg.cacheMB * 1024 ** 2;
+      // Downloads and the viewer get the original resolution.
+      if (req.query.download === "1" || req.query.size === "full") {
+        const data = await fs.readFile(await fullJpeg(c, p, limit));
+        if (req.query.download === "1")
+          reply.header(
+            "Content-Disposition",
+            `attachment; filename="${share.kind === "collection" ? `photo-${photoId.slice(0, 8)}` : "portrait"}.jpg"`,
+          );
+        return reply.type("image/jpeg").send(data);
+      }
+      const width = req.query.size === "grid" ? 640 : 1280;
+      const file = await derivative(c, p, width, cfg.thumbQuality, limit);
+      return reply.type("image/webp").send(await fs.readFile(file));
     } catch {
       return reply.code(404).send({ error: "Photo partagée indisponible." });
+    }
+  });
+  app.get("/s/:token/v/:id", async (req, reply) => {
+    headers(reply);
+    try {
+      const share = find(req.params.token),
+        photoId = z.string().uuid().parse(req.params.id);
+      return reply
+        .type("text/html; charset=utf-8")
+        .send(viewerPage(share, req.params.token, photoId));
+    } catch {
+      return reply
+        .code(404)
+        .type("text/html; charset=utf-8")
+        .send(
+          page(
+            "Photo indisponible",
+            "<h1>Photo indisponible</h1><p>Cette photo n’est plus partagée par ce lien.</p>",
+          ),
+        );
     }
   });
   app.get("/s/:token/source-photo", async (req, reply) => {

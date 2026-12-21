@@ -154,7 +154,8 @@ test("an animal link opens without PIN but discloses only its public card and ph
   const jpeg = await sharp(downloaded.rawPayload).metadata();
   assert.equal(jpeg.format, "jpeg");
   assert.equal(jpeg.exif, undefined);
-  assert.equal(jpeg.width, 1280);
+  // Downloads keep the original resolution (3.19).
+  assert.equal(jpeg.width, 2200);
   for (const secret of [
     "PRIVATE METADATA",
     "PRIVATE CAPTION",

@@ -126,7 +126,7 @@ test("a collection link shows its visible photos without PIN, and nothing else",
     .map((_, el) => $(el).attr("src"))
     .get();
   assert.deepEqual(
-    sources.map((src) => src.split("/").pop()).sort(),
+    sources.map((src) => src.split("/").pop().split("?")[0]).sort(),
     [s.visible.id, s.uploaded.id].sort(),
   );
   for (const p of [s.visible, s.uploaded])
@@ -188,7 +188,7 @@ test("an existing share table is migrated to accept collections without losing l
     id TEXT PRIMARY KEY,token_hash TEXT UNIQUE NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('animal','photo')),
     target_id TEXT NOT NULL,created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at TEXT NOT NULL,expires_at TEXT NOT NULL,revoked_at TEXT);
-    INSERT INTO public_shares SELECT * FROM shares_copy; DROP TABLE shares_copy;`);
+    INSERT INTO public_shares SELECT id,token_hash,kind,target_id,created_by,created_at,expires_at,revoked_at FROM shares_copy; DROP TABLE shares_copy;`);
   await app.close();
   const reopened = await createApp(c);
   try {
@@ -198,6 +198,12 @@ test("an existing share table is migrated to accept collections without losing l
       .prepare("SELECT sql FROM sqlite_master WHERE name='public_shares'")
       .get().sql;
     assert.match(sql, /'collection'/);
+    assert.ok(
+      reopened.db
+        .prepare("PRAGMA table_info(public_shares)")
+        .all()
+        .some((col) => col.name === "include_children"),
+    );
   } finally {
     await reopened.close();
   }

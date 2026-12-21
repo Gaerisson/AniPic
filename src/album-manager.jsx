@@ -248,7 +248,12 @@ export function ManagedAlbumContent({
       {user &&
         ["admin", "editor", "agent", "volunteer"].includes(user.role) &&
         !trash && (
-          <AlbumSharePanel album={album} user={user} notify={notify} />
+          <AlbumSharePanel
+          album={album}
+          user={user}
+          notify={notify}
+          hasChildren={albums.some((a) => a.parent_id === album.id)}
+        />
         )}
       <input
         ref={input}
@@ -461,7 +466,7 @@ const mayPublish = (user) =>
   user?.canPublish ?? ["admin", "agent"].includes(user?.role);
 // Sharing an album: a link that opens its photos without account or PIN.
 // Admins and agents may share a private album; others need a public one.
-function AlbumSharePanel({ album, user, notify }) {
+function AlbumSharePanel({ album, user, notify, hasChildren = false }) {
   // The server decides (the refuge network account is an agent that may not
   // share a private album); the role is only a first guess while it answers.
   const [shareable, setShareable] = useState(null);
@@ -499,6 +504,7 @@ function AlbumSharePanel({ album, user, notify }) {
         targetId={album.id}
         notify={notify}
         unavailable={!canShare}
+        childrenOption={hasChildren}
       />
     </section>
   );
