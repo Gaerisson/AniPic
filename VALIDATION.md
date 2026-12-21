@@ -1,5 +1,22 @@
 # Vérifications — AniPic
 
+## V3.19.0 — Liens de collection : pleine qualité et sous-albums (17 décembre 2026)
+
+4 tests nouveaux, vus en échec avant le code :
+- les sous-albums sont exclus par défaut ;
+- avec l’option, une section par sous-album et des pastilles, sous-albums privés compris pour un admin ;
+- pour un bénévole, seulement les sous-albums publics, et un sous-album rendu privé disparaît ;
+- vignettes de 640 px au plus, visionneuse en JPEG pleine résolution avec Suivante, retour et téléchargement en largeur d’origine, refus d’une photo hors du lien.
+
+Tests adaptés :
+- le téléchargement d’une fiche est attendu en largeur d’origine (2200 px au lieu de 1280) ;
+- l’URL des vignettes porte `?size=grid` ;
+- le test de migration copie les 8 colonnes v1 et vérifie l’ajout de `include_children`.
+
+Vérifié dans l’app de démo : grille, sections de sous-albums, visionneuse (image 1200×1924 d’origine) et case « Inclure les sous-albums ».
+
+Suite complète : **462 tests réussis**, aucun échec. Build web réussi.
+
 ## V3.18.9 — Légendes par IA locale (17 décembre 2026)
 
 4 tests, vus en échec avant le code : refus clair sans IA locale configurée ; image réduite à 768 px en JPEG avec les faits publics, modèle vision utilisé, rien enregistré, lecteur refusé ; photo d’album avec le modèle texte par défaut et refus d’un identifiant d’un autre type ; nettoyage de la réponse (bloc `<think>`, guillemets, préfixe, coupe sur un mot). Vérifié aussi dans l’app de démo avec un faux serveur compatible OpenAI : le bouton remplit le champ et un message demande de vérifier. Non testé avec un vrai modèle vision.

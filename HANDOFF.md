@@ -1,7 +1,7 @@
 # HANDOFF
 - Date : 2026-12-17
 - Dernier assistant : Claude Code (Opus 5.5)
-- Branche : main | tag v3.18.8 publié (CI 50133479680 verte) ; 3.18.9 commitée en local
+- Branche : main | tag v3.18.9 publié (CI 50137601813 verte) ; 3.19.0 commitée en local
 - Clone de travail : `C:\Users\gaetan\Documents\Codex\2026-12-06\anipic` (les anciennes copies `2026-10-13\voi\outputs\anipic` et `work\publish313` sont périmées, non touchées)
 
 ## Objectif
@@ -54,12 +54,20 @@ Non testé : upload réel en prod, comportement du proxy au-delà de 30 Mo, stud
 ## 3.18.8 (publiée, tag v3.18.8 ; `npm test` 454/454, build OK)
 - Publication d'album réservée aux comptes admin/agent personnels, décision de l'utilisateur du 2026-12-17 : rendre public → 403 pour les autres et pour le compte réseau du refuge. Rendre privé ou renommer reste ouvert à qui peut éditer. Règle commune `server/publishers.mjs` (`canPublish`), utilisée aussi par le partage d'album privé. `/api/session` renvoie `user.canPublish` ; la case « Rendre cet album public » est désactivée avec une explication (`src/album-manager.jsx`). Test : `test/album-publish3188.test.mjs`.
 
-## 3.18.9 : légendes par IA locale (commit local, non poussée, pas de tag ; `npm test` 458/458, build OK)
+## 3.18.9 : légendes par IA locale (publiée, tag v3.18.9 ; `npm test` 458/458, build OK)
 - `POST /api/captions/suggest` {kind: photo|album, id}, rôles admin/editor/agent/volunteer. Envoie un JPEG ≤ 768 px et les faits publics (ou le nom de l'album) à l'IA locale seulement, puis renvoie une suggestion sans rien enregistrer (`server/captions.mjs`, `cleanCaption` retire `<think>`, les guillemets et « Légende : »).
 - `teamText(..., { image })` : contenu multimodal OpenAI (`image_url` en data URL), réservé à `localai`. Modèle vision facultatif `localAiVisionModel` / `LOCAL_AI_VISION_MODEL`, sinon le modèle texte.
 - UI : bouton « Suggérer une légende » dans l'éditeur de légende des photos d'animal et des photos d'album privées (`src/caption-suggest.jsx`), visible seulement si l'IA locale est configurée ; champ « Modèle vision » dans Services du refuge.
 - Vérifié dans la démo avec un faux serveur OpenAI : le champ se remplit et un message demande de vérifier. Non testé avec un vrai modèle vision.
 - Tests : `test/captions3189.test.mjs`.
+
+## 3.19.0 : page publique de collection (commit local, non poussée, pas de tag ; `npm test` 462/462, build OK)
+- Galerie en vignettes carrées 640 px (`/s/:token/photo/:id?size=grid`). La vignette ignore le pointeur (`pointer-events:none`) : un clic droit ou un appui long propose le lien vers la grande photo, pas une petite copie.
+- Clic sur une photo : visionneuse `/s/:token/v/:id` avec la photo en pleine résolution (`?size=full`, JPEG d'origine redressé, sans métadonnées, mis en cache via `fullJpeg` dans `storage.mjs`, évincé par `sweepCache`). Elle a Précédente/Suivante, la position « n / total », le retour à l'album (ancre `#p-<id>`) et « Télécharger en pleine qualité ».
+- `?download=1` renvoie désormais la pleine résolution pour tous les types de lien (avant : 1280 px). Les fiches et les liens photo ouvrent aussi la visionneuse.
+- Sous-albums : `POST /api/shares` accepte `includeChildren` (collection seulement), stocké dans `public_shares.include_children` (colonne ajoutée par `ALTER`, l'INSERT nomme les colonnes). La page affiche une section par sous-album (parcours en profondeur, tri par nom, 40 albums max, 12 niveaux) et une navigation par pastilles. La visibilité suit la règle de l'album, vérifiée à chaque vue : admin et agent incluent les sous-albums privés, les autres seulement les publics.
+- UI : case « Inclure les sous-albums » dans le panneau de partage, visible si l'album a des sous-albums ; un nouveau lien est créé si le choix diffère du dernier. La liste des liens indique « avec sous-albums » ou « album seul ».
+- Tests : `test/share-gallery3190.test.mjs` (4). Ont été adaptés : `public-shares` (téléchargement en largeur d'origine) et `collection-share3186` (requête `?size=grid`, copie des 8 colonnes v1 dans le test de migration).
 
 ## Bugs connus / risques (restants)
 - Rate limit login/PIN partagé si `TRUST_PROXY=false` derrière un proxy (réglage de déploiement).
@@ -76,4 +84,4 @@ CI du tag au vert : application, Android, Docker et publication. Contrôles en p
 - Test instable préexistant : `inbox318`, « each retention pass removes at most two hundred photos ». Il échoue aussi en 3.18.2 (1 fois sur 10), surtout sous charge. Échec observé : `verifyArchive` lève « Sauvegarde incomplète. » avec un manifeste de 202 fichiers pour 201 entrées comptées. Piste : `parser.on("end")` résout avant la fin de la dernière entrée. Non reproduit sur 56 essais instrumentés, donc non corrigé. Sans danger : la purge est annulée puis refaite au passage suivant.
 
 ## Prochaine action
-Avec l'accord de l'utilisateur : `git push` puis tag `v3.18.9` (la CI publie l'image). Portainer : `ghcr.io/gaerisson/anipic:3.18.8` est disponible dès maintenant. Décider avec lui de la règle M2 (qui peut rendre un album public). En prod, configurer GSpeech et l'IA locale dans API & connexions puis cliquer sur « Tester la connexion ».
+Avec l'accord de l'utilisateur : `git push` puis tag `v3.19.0` (la CI publie l'image). Puis Portainer : `ghcr.io/gaerisson/anipic:3.19.0` ; en prod, configurer l'IA locale et GSpeech et les tester.

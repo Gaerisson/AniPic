@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 3.19.0 — Liens de collection : pleine qualité et sous-albums
+
+- La page publique de collection affiche des vignettes. Un clic ouvre une visionneuse en pleine résolution, avec Précédente / Suivante et le téléchargement en pleine qualité.
+- Tous les téléchargements publics donnent la photo d’origine, sans métadonnées.
+- Option **Inclure les sous-albums** à la création du lien : une section par sous-album, selon la même règle de visibilité que l’album.
+
+[Notes de version](RELEASE_v3.19.0.md).
+
 ## 3.18.9 — Légendes proposées par l’IA locale
 
 Un bouton **Suggérer une légende** demande une phrase à l’IA locale du refuge, à partir d’une version réduite de la photo et des informations publiques de l’animal. La suggestion se relit avant d’être enregistrée. Un modèle vision facultatif se règle dans Services du refuge. [Notes de version](RELEASE_v3.18.9.md).
